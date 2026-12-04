@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15...4.4)
+cmake_minimum_required(VERSION 3.20...4.4)
 project(${SKBUILD_PROJECT_NAME} LANGUAGES C)
 
 find_package(
@@ -8,7 +8,7 @@ find_package(
 find_package(Cython MODULE REQUIRED VERSION 3.1)
 include(UseCython)
 
-# Find GDAL
+## Find GDAL
 
 # find_package(GDAL CONFIG REQUIRED)
 find_package(GDAL CONFIG QUIET)
@@ -89,7 +89,7 @@ endif()
 
 message(STATUS "Found GDAL: ${GDAL_VERSION}")
 
-# Setup and build Cython modules
+## Setup and build Cython modules
 
 set(CYTHON_EXTENSIONS
     _err
@@ -116,3 +116,50 @@ foreach(module ${CYTHON_EXTENSIONS})
 endforeach()
 
 install(TARGETS ${CYTHON_EXTENSIONS} DESTINATION ${SKBUILD_PROJECT_NAME})
+
+## Add GDAL/PROJ data files when building wheels
+
+if("$ENV{PYOGRIO_PACKAGE_DATA}")
+  if(NOT DEFINED ENV{GDAL_DATA})
+    message(
+      FATAL_ERROR
+      "Could not find GDAL data files for packaging: the GDAL_DATA environment "
+      "variable is not defined.")
+  endif()
+  cmake_path(CONVERT "$ENV{GDAL_DATA}" TO_CMAKE_PATH_LIST _gdal_data_dir)
+  if(NOT EXISTS "${_gdal_data_dir}")
+    message(
+      FATAL_ERROR
+      "Could not find GDAL data files for packaging: GDAL_DATA directory "
+      "(${_gdal_data_dir}) does not exist.")
+  endif()
+
+  message(STATUS "Packaging gdal data from ${_gdal_data_dir}")
+  install(DIRECTORY "${_gdal_data_dir}/" DESTINATION "${SKBUILD_PROJECT_NAME}/gdal_data")
+
+  if(DEFINED ENV{PROJ_LIB} AND NOT DEFINED ENV{PROJ_DATA})
+    # PROJ_LIB was deprecated in PROJ 9.1 and is planned to be removed by 10.0
+    message(WARNING "Use PROJ_DATA instead of deprecated PROJ_LIB environment variable.")
+  endif()
+
+  if(DEFINED ENV{PROJ_DATA})
+    set(_proj_data_var "$ENV{PROJ_DATA}")
+  elseif(DEFINED ENV{PROJ_LIB})
+    set(_proj_data_var "$ENV{PROJ_LIB}")
+  else()
+    message(
+      FATAL_ERROR
+      "Could not find PROJ data files for packaging: the PROJ_DATA environment "
+      "variable is not defined.")
+  endif()
+  cmake_path(CONVERT "${_proj_data_var}" TO_CMAKE_PATH_LIST _proj_data_dir)
+  if(NOT EXISTS "${_proj_data_dir}")
+    message(
+      FATAL_ERROR
+      "Could not find PROJ data files for packaging: PROJ_DATA/PROJ_LIB directory "
+      "(${_proj_data_dir}) does not exist.")
+  endif()
+
+  message(STATUS "Packaging proj data from ${_proj_data_dir}")
+  install(DIRECTORY "${_proj_data_dir}/" DESTINATION "${SKBUILD_PROJECT_NAME}/proj_data")
+endif()
