@@ -8,7 +8,79 @@ find_package(
 find_package(Cython MODULE REQUIRED VERSION 3.1)
 include(UseCython)
 
-find_package(GDAL CONFIG REQUIRED)
+# Find GDAL
+
+# find_package(GDAL CONFIG REQUIRED)
+find_package(GDAL CONFIG QUIET)
+
+# Eventually we want to rely just on standard CMake mechanisms to find GDAL, but
+# for now for backwards compatibility, we still support the old environment variables
+# as well as was done in setup.py.
+#
+# TEMPORARY: the whole block below (until 'Setup and build Cython modules') can
+# be removed in a future release.
+if(NOT GDAL_FOUND
+   AND DEFINED ENV{GDAL_INCLUDE_PATH}
+   AND DEFINED ENV{GDAL_LIBRARY_PATH}
+   AND DEFINED ENV{GDAL_VERSION})
+  message(
+    WARNING
+      "GDAL could not be found through its CMake config file, falling back to "
+      "the GDAL_INCLUDE_PATH, GDAL_LIBRARY_PATH and GDAL_VERSION environment "
+      "variables. Using those to locate GDAL is deprecated and support will be "
+      "removed in a future release. Use the standard CMake mechanisms instead "
+      "(e.g. set CMAKE_PREFIX_PATH to the installation location of GDAL, or "
+      "set GDAL_DIR to the location of GDALConfig.cmake).")
+
+  set(_gdal_include_dir "$ENV{GDAL_INCLUDE_PATH}")
+  set(_gdal_library_dir "$ENV{GDAL_LIBRARY_PATH}")
+
+  if(NOT EXISTS "${_gdal_include_dir}/gdal.h")
+    message(FATAL_ERROR
+      "gdal.h not found in GDAL_INCLUDE_PATH (${_gdal_include_dir})")
+  endif()
+
+  find_library(
+    _gdal_library
+    NAMES gdal
+    PATHS "${_gdal_library_dir}"
+    NO_DEFAULT_PATH)
+  if(NOT _gdal_library)
+    message(FATAL_ERROR
+      "GDAL library not found in GDAL_LIBRARY_PATH (${_gdal_library_dir})")
+  endif()
+
+  set(GDAL_VERSION "$ENV{GDAL_VERSION}")
+  string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _gdal_version_match
+               "${GDAL_VERSION}")
+  if(NOT _gdal_version_match)
+    message(FATAL_ERROR
+      "Invalid GDAL_VERSION environment variable: '${GDAL_VERSION}'")
+  endif()
+  set(GDAL_VERSION_MAJOR ${CMAKE_MATCH_1})
+  set(GDAL_VERSION_MINOR ${CMAKE_MATCH_2})
+  set(GDAL_VERSION_PATCH ${CMAKE_MATCH_3})
+
+  # Create the same imported target as GDALConfig.cmake provides
+  add_library(GDAL::GDAL UNKNOWN IMPORTED)
+  set_target_properties(
+    GDAL::GDAL
+    PROPERTIES IMPORTED_LOCATION "${_gdal_library}"
+               INTERFACE_INCLUDE_DIRECTORIES "${_gdal_include_dir}")
+  message(STATUS "Using GDAL library from GDAL_LIBRARY_PATH: ${_gdal_library}")
+elseif(NOT GDAL_FOUND)
+  if(DEFINED ENV{GDAL_INCLUDE_PATH}
+     OR DEFINED ENV{GDAL_LIBRARY_PATH}
+     OR DEFINED ENV{GDAL_VERSION})
+    message(
+      WARNING
+        "If specifying the GDAL_INCLUDE_PATH, GDAL_LIBRARY_PATH, or "
+        "GDAL_VERSION environment variables, you need to specify all of them.")
+  endif()
+  # Call again with REQUIRED to get CMake's standard error message
+  find_package(GDAL CONFIG REQUIRED)
+endif()
+
 message(STATUS "Found GDAL: ${GDAL_VERSION}")
 
 # Setup and build Cython modules
