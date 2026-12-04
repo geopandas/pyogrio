@@ -55,6 +55,12 @@ dev = [
 Home = "https://pyogrio.readthedocs.io/"
 Repository = "https://github.com/geopandas/pyogrio"
 
+[tool.scikit-build]
+# Ninja < 1.10 gives error about not supporting multiple outputs (from cython-cmake)
+# Ensure scikit-build-core will install a newer one from PyPI if the system
+# ninja is too old (e.g. the ninja-build package on manylinux images)
+ninja.version = ">=1.10"
+
 [tool.cibuildwheel]
 skip = ["*musllinux*"]
 archs = ["auto64"]
