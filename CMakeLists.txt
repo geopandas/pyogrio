@@ -17,7 +17,7 @@ find_package(GDAL CONFIG QUIET)
 # for now for backwards compatibility, we still support the old environment variables
 # as well as was done in setup.py.
 #
-# TEMPORARY: the whole block below (until 'Setup and build Cython modules') can
+# TEMPORARY: the whole block below (until verifying the minimum GDAL version) can
 # be removed in a future release.
 if(NOT GDAL_FOUND
    AND DEFINED ENV{GDAL_INCLUDE_PATH}
@@ -81,6 +81,12 @@ elseif(NOT GDAL_FOUND)
   find_package(GDAL CONFIG REQUIRED)
 endif()
 
+set(PYOGRIO_MIN_GDAL_VERSION 3.6.0)
+if(GDAL_VERSION VERSION_LESS PYOGRIO_MIN_GDAL_VERSION)
+  message(FATAL_ERROR
+    "GDAL >= ${PYOGRIO_MIN_GDAL_VERSION} is required, found ${GDAL_VERSION}")
+endif()
+
 message(STATUS "Found GDAL: ${GDAL_VERSION}")
 
 # Setup and build Cython modules
@@ -104,7 +110,6 @@ foreach(module ${CYTHON_EXTENSIONS})
   # Build python extension module from the cython generated .c file
   python_add_library(${module} MODULE "${${module}_c}" WITH_SOABI)
   # https://gdal.org/en/stable/development/cmake.html
-  # TODO: indicate a minimum required GDAL version?
   target_link_libraries(${module} PRIVATE GDAL::GDAL)
   # Explicitly include the source directory for compilation (to find arrow_abi.h header file)
   target_include_directories(${module} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/${SKBUILD_PROJECT_NAME}")
