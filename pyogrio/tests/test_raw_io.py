@@ -506,10 +506,6 @@ def test_write_gpkg_multiple_layers(tmp_path, naturalearth_lowres):
 
 
 @requires_shapely
-@pytest.mark.skipif(
-    not (SHAPELY_GE_21 and GEOS_GE_312),
-    reason="This test requires shapely >= 2.1 and GEOS >= 3.12 for ZM support",
-)
 @pytest.mark.parametrize(
     "wkt, geometry_type",
     [
@@ -536,14 +532,14 @@ def test_write_read_zm(tmp_path, wkt, geometry_type):
     meta, _, result_geometry, _ = read(filename)
     result = shapely.from_wkb(result_geometry[0])
     assert result.has_z
-    assert result.has_m
+    assert shapely.get_coordinate_dimension(result) == 4
     assert shapely.equals_exact(result, shapely.from_wkt(wkt), tolerance=0)
 
     # M values are dropped when keep_m=False
     _, _, result_geometry, _ = read(filename, keep_m=False)
     result = shapely.from_wkb(result_geometry[0])
     assert result.has_z
-    assert not result.has_m
+    assert shapely.get_coordinate_dimension(result) == 3
 
 
 def test_write_geojson(tmp_path, naturalearth_lowres):

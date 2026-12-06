@@ -1980,8 +1980,7 @@ def test_write_read_zm(tmp_path, wkt, promote_to_multi, use_arrow):
             geom = shapely.MultiPolygon([geom])
         df_expected["geometry"] = [geom]
     assert_geodataframe_equal(df_expected, df_read, check_geom_type=True)
-    assert df_read.geometry.iloc[0].has_z
-    assert df_read.geometry.iloc[0].has_m
+    assert shapely.get_coordinate_dimension(df_read.geometry.iloc[0]) == 4
 
 
 @pytest.mark.parametrize(
