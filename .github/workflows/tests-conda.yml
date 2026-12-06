@@ -32,11 +32,7 @@ jobs:
         include:
           # environment with lower versions of optional dependencies
           - python: "3.10"
-            extra: >-
-              pandas=1.5
-              geopandas=0.12
-              geos=3.11
-              shapely=2.0
+            env: "minimal-versions"
           # minimal environment without optional dependencies
           - os: "ubuntu-latest"
             python: "3.10"
