@@ -2,7 +2,7 @@ name: test
 channels:
   - conda-forge
 dependencies:
-  - geopandas=0.12
+  - geopandas-base=0.12
   - geos=3.11
   - libgdal  # gdal < 3.9 wasn't split up yet
   - numpy
