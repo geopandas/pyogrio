@@ -2,7 +2,7 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
-### Potentially breaking changes
+### Improvements
 
 -   In `read_dataframe` the Measured dimension is now retained if
     shapely >= 2.1 and GEOS >= 3.12 for `use_arrow=False` as well. This was already the
@@ -23,7 +23,7 @@
 -   Add `list_drivers_details()` function to list the available drivers with more
     detailed properties like the long driver names, whether read/append/write is
     supported by the driver, the help topic URL, etc (#656).
--   Add whether append is supported in `list_drivers` (#559)
+-   Add whether append is supported in `list_drivers` (#559).
 -   Add `vsi_curl_clear_cache()` function to allow users to clear the local GDAL vsi cache
     associated with /vsicurl/ (and related file systems) (#605).
 -   Improve performance of `read_dataframe` (especially if a filter is used)
