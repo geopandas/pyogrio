@@ -504,20 +504,16 @@ def test_write_gpkg_multiple_layers(tmp_path, naturalearth_lowres):
     )
 
 
-@requires_shapely
-@pytest.mark.parametrize(
-    "wkt, geometry_type",
-    [
-        ("POINT ZM (0 0 0 0)", "Measured 3D Point"),
-        ("LINESTRING ZM (0 0 0 0, 1 1 1 1)", "Measured 3D LineString"),
-        (
-            "POLYGON ZM ((0 0 0 0, 1 0 0 0, 1 1 0 0, 0 1 0 0, 0 0 0 0))",
-            "Measured 3D Polygon",
-        ),
-    ],
-)
-def test_write_read_zm(tmp_path, wkt, geometry_type):
-    geometry = np.array([shapely.from_wkt(wkt).wkb], dtype=object)
+@pytest.mark.parametrize("wkb_input_type", ["WKB", "EWKB"])
+def test_write_read_zm_wkb_types(tmp_path, wkb_input_type):
+    """Test if both ISO WKB and EWKB types are correctly written."""
+    # POINT ZM (0 0 0 0)
+    wkb = "01b90b00000000000000000000000000000000000000000000000000000000000000000000"
+    ewkb = "01010000c00000000000000000000000000000000000000000000000000000000000000000"
+
+    geom = wkb if wkb_input_type == "WKB" else ewkb
+    geometry = np.array([bytes.fromhex(geom)], dtype=object)
+    geometry_type = "Measured 3D Point"
     field_data = [np.array([1], dtype="int32")]
     fields = ["col"]
     meta = {"geometry_type": geometry_type, "crs": "EPSG:4326"}
@@ -528,11 +524,8 @@ def test_write_read_zm(tmp_path, wkt, geometry_type):
     assert read_info(filename)["geometry_type"] == geometry_type
 
     meta, _, result_geometry, _ = read(filename)
-    result = shapely.from_wkb(result_geometry[0])
-    assert result.has_z
-    expected_dim = 4 if SHAPELY_GE_21 else 3
-    assert shapely.get_coordinate_dimension(result) == expected_dim
-    assert shapely.equals_exact(result, shapely.from_wkt(wkt), tolerance=0)
+    # GDAL always returns WKB for geometry, even if EWKB was written.
+    assert result_geometry[0] == bytes.fromhex(wkb)
 
 
 def test_write_geojson(tmp_path, naturalearth_lowres):
