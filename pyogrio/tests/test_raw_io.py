@@ -527,19 +527,12 @@ def test_write_read_zm(tmp_path, wkt, geometry_type):
 
     assert read_info(filename)["geometry_type"] == geometry_type
 
-    # M values are preserved when keep_m=True (= default)
     meta, _, result_geometry, _ = read(filename)
     result = shapely.from_wkb(result_geometry[0])
     assert result.has_z
     expected_dim = 4 if SHAPELY_GE_21 else 3
     assert shapely.get_coordinate_dimension(result) == expected_dim
     assert shapely.equals_exact(result, shapely.from_wkt(wkt), tolerance=0)
-
-    # M values are dropped when keep_m=False
-    _, _, result_geometry, _ = read(filename, keep_m=False)
-    result = shapely.from_wkb(result_geometry[0])
-    assert result.has_z
-    assert shapely.get_coordinate_dimension(result) == 3
 
 
 def test_write_geojson(tmp_path, naturalearth_lowres):

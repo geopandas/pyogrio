@@ -25,7 +25,6 @@ from pyogrio._compat import (
     GDAL_GE_311,
     GDAL_GE_312,
     GDAL_GE_314,
-    GEOS_GE_312,
     HAS_ARROW_WRITE_API,
     HAS_PYARROW,
     HAS_PYPROJ,
@@ -1938,7 +1937,7 @@ def test_read_sql_dialect_sqlite_gpkg(naturalearth_lowres, use_arrow):
 def test_read_zm(line_zm_file, use_arrow):
     df = read_dataframe(line_zm_file, use_arrow=use_arrow)
 
-    if SHAPELY_GE_21 and GEOS_GE_312:
+    if SHAPELY_GE_21:
         assert df.geometry.iloc[0].has_z
         assert df.geometry.iloc[0].has_m
         assert df.geometry.iloc[0].wkt.startswith("LINESTRING ZM (")
