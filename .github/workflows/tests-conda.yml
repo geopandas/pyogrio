@@ -31,7 +31,8 @@ jobs:
         env: ["latest"]
         include:
           # environment with lower versions of optional dependencies
-          - python: "3.10"
+          - os: "ubuntu-latest"
+            python: "3.10"
             env: "minimal-versions"
           # minimal environment without optional dependencies
           - os: "ubuntu-latest"
