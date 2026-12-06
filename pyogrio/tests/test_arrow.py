@@ -1,6 +1,7 @@
 import contextlib
 import json
 import math
+import re
 import sys
 from io import BytesIO
 from packaging.version import Version
@@ -18,14 +19,15 @@ from pyogrio import (
     set_gdal_config_options,
     vsi_listtree,
 )
+from pyogrio._compat import HAS_PYPROJ
 from pyogrio.errors import DataLayerError, DataSourceError, FieldError
 from pyogrio.raw import open_arrow, read_arrow, write, write_arrow
 from pyogrio.tests.conftest import (
     ALL_EXTS,
     DRIVER_EXT,
     DRIVERS,
+    PROJ_WARNINGS,
     requires_arrow_write_api,
-    requires_pyarrow_api,
 )
 
 import pytest
@@ -40,9 +42,11 @@ except ImportError:
     pass
 
 # skip all tests in this file if Arrow API or GeoPandas are unavailable
-pytestmark = requires_pyarrow_api
 pytest.importorskip("geopandas")
 pa = pytest.importorskip("pyarrow")
+
+if not HAS_PYPROJ:
+    pytestmark = PROJ_WARNINGS
 
 
 def test_read_arrow(naturalearth_lowres_all_ext):
@@ -125,7 +129,7 @@ def test_read_df_arrow_fid(naturalearth_lowres_all_ext):
     assert_index_equal(df.index, pd.RangeIndex(0, 2))
 
     df = read_dataframe(naturalearth_lowres_all_ext, fid_as_index=True, **kwargs)
-    assert_index_equal(df.index, pd.Index([2, 3], name="fid"))
+    assert_index_equal(df.index, pd.Index([2, 3], name="fid"), exact="equiv")
 
 
 def test_read_df_arrow_columns(naturalearth_lowres):
@@ -261,11 +265,13 @@ def test_open_arrow_skip_features_unsupported(naturalearth_lowres, skip_features
     GDAL < 3.8.0"""
     with pytest.raises(
         ValueError,
-        match="specifying 'skip_features' is not supported for Arrow for GDAL<3.8.0",
+        match=re.escape(
+            "specifying 'skip_features' is not supported for Arrow for GDAL<3.8.0"
+        ),
     ):
         with open_arrow(naturalearth_lowres, skip_features=skip_features) as (
-            meta,
-            reader,
+            _meta,
+            _reader,
         ):
             pass
 
@@ -278,8 +284,8 @@ def test_open_arrow_max_features_unsupported(naturalearth_lowres, max_features):
         match="specifying 'max_features' is not supported for Arrow",
     ):
         with open_arrow(naturalearth_lowres, max_features=max_features) as (
-            meta,
-            reader,
+            _meta,
+            _reader,
         ):
             pass
 
@@ -389,8 +395,10 @@ def test_arrow_bool_exception(tmp_path, ext):
         # only raise exception for GPKG / FGB
         with pytest.raises(
             RuntimeError,
-            match="GDAL < 3.8.3 does not correctly read boolean data values using "
-            "the Arrow API",
+            match=re.escape(
+                "GDAL < 3.8.3 does not correctly read boolean data values using the "
+                "Arrow API"
+            ),
         ):
             with open_arrow(filename):
                 pass
@@ -499,7 +507,8 @@ def test_write_geojson(tmp_path, naturalearth_lowres):
 
     assert filename.exists()
 
-    data = json.loads(open(filename).read())
+    with open(filename) as f:
+        data = json.load(f)
 
     assert data["type"] == "FeatureCollection"
     assert data["name"] == "test"
@@ -704,6 +713,7 @@ def test_write_append_unsupported(tmp_path, naturalearth_lowres, driver, ext):
         )
 
 
+@pytest.mark.filterwarnings("ignore:HTTP response code on .* 403")
 @requires_arrow_write_api
 def test_write_gdalclose_error(naturalearth_lowres):
     meta, table = read_arrow(naturalearth_lowres)
@@ -766,7 +776,9 @@ def test_write_unsupported_geoarrow(tmp_path, naturalearth_lowres):
 
     with pytest.raises(
         NotImplementedError,
-        match="Writing a geometry column of type geoarrow.point is not yet supported",
+        match=re.escape(
+            "Writing a geometry column of type geoarrow.point is not yet supported"
+        ),
     ):
         write_arrow(
             new_table,
@@ -878,7 +890,7 @@ def test_write_non_arrow_tabular_data(tmp_path):
     data = pa.chunked_array([[1, 2, 3], [4, 5, 6]])
     with pytest.raises(
         DataLayerError,
-        match=".*should be called on a schema that is a struct of fields",
+        match="should be called on a schema that is a struct of fields",
     ):
         write_arrow(
             data,
@@ -905,7 +917,7 @@ def test_write_batch_error_message(tmp_path):
     )
     table = pa.table({"geometry": points, "col": arr})
 
-    with pytest.raises(DataLayerError, match=".*invalid dictionary index"):
+    with pytest.raises(DataLayerError, match="invalid dictionary index"):
         write_arrow(
             table,
             tmp_path / "test_unsupported_list_type.fgb",
@@ -930,7 +942,7 @@ def test_write_schema_error_message(tmp_path):
         }
     )
 
-    with pytest.raises(FieldError, match=".*not supported"):
+    with pytest.raises(FieldError, match="not supported"):
         write_arrow(
             table,
             tmp_path / "test_unsupported_map_type.shp",
