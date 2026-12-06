@@ -18,13 +18,7 @@ from pyogrio import (
     read_info,
     set_gdal_config_options,
 )
-from pyogrio._compat import (
-    GDAL_GE_37,
-    GDAL_GE_313,
-    HAS_PYARROW,
-    HAS_SHAPELY,
-    SHAPELY_GE_21,
-)
+from pyogrio._compat import GDAL_GE_37, GDAL_GE_313, HAS_PYARROW, HAS_SHAPELY
 from pyogrio.errors import DataLayerError, DataSourceError, FeatureError
 from pyogrio.raw import open_arrow, read, write
 from pyogrio.tests.conftest import (
