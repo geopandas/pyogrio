@@ -374,7 +374,7 @@ def read_dataframe(
 
     read_func = read_arrow if use_arrow else read
     gdal_force_2d = False if use_arrow else force_2d
-    keep_m = True if SHAPELY_GE_21 and GEOS_GE_312 else False
+    keep_m = True  # if SHAPELY_GE_21 and GEOS_GE_312 else False
 
     # Always read datetimes as string values to preserve (mixed) time zone info
     # correctly. If arrow is not used, it is needed because numpy does not

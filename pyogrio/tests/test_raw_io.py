@@ -21,7 +21,6 @@ from pyogrio import (
 from pyogrio._compat import (
     GDAL_GE_37,
     GDAL_GE_313,
-    GEOS_GE_312,
     HAS_PYARROW,
     HAS_SHAPELY,
     SHAPELY_GE_21,
@@ -532,7 +531,8 @@ def test_write_read_zm(tmp_path, wkt, geometry_type):
     meta, _, result_geometry, _ = read(filename)
     result = shapely.from_wkb(result_geometry[0])
     assert result.has_z
-    assert shapely.get_coordinate_dimension(result) == 4
+    expected_dim = 4 if SHAPELY_GE_21 else 3
+    assert shapely.get_coordinate_dimension(result) == expected_dim
     assert shapely.equals_exact(result, shapely.from_wkt(wkt), tolerance=0)
 
     # M values are dropped when keep_m=False
