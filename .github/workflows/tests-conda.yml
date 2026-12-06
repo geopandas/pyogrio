@@ -35,6 +35,7 @@ jobs:
             extra: >-
               pandas=1.5
               geopandas=0.12
+              shapely=2.0
           # minimal environment without optional dependencies
           - os: "ubuntu-latest"
             python: "3.10"
