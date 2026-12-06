@@ -300,8 +300,6 @@ def test_list_layers(
         [["naturalearth_lowres", "MultiPolygon"]],
     )
 
-    # Measured 3D is downgraded to plain 3D during read
-    # Make sure this warning is raised
     assert array_equal(
         list_layers(line_zm_file), [["line_zm", "Measured 3D LineString"]]
     )

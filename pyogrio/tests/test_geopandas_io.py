@@ -1948,6 +1948,41 @@ def test_read_zm(line_zm_file, use_arrow):
 
 
 @pytest.mark.parametrize(
+    "wkt",
+    [
+        "POINT ZM (0 0 0 0)",
+        "MULTIPOINT ZM (0 0 0 0)",
+        "LINESTRING ZM (0 0 0 0, 1 1 1 1)",
+        "MULTILINESTRING ZM ((0 0 0 0, 1 1 1 1))",
+        "POLYGON ZM ((0 0 0 0, 1 0 0 0, 1 1 0 0, 0 1 0 0, 0 0 0 0))",
+        "MULTIPOLYGON ZM (((0 0 0 0, 1 0 0 0, 1 1 0 0, 0 1 0 0, 0 0 0 0)))",
+    ],
+)
+@pytest.mark.parametrize("promote_to_multi", [True, False])
+@pytest.mark.requires_arrow_write_api
+def test_write_read_zm(tmp_path, wkt, promote_to_multi, use_arrow):
+    df = gp.GeoDataFrame(data={"id": [0], "geometry": [shapely.from_wkt(wkt)]})
+
+    path = tmp_path / "test.gpkg"
+    write_dataframe(df, path, promote_to_multi=promote_to_multi, use_arrow=use_arrow)
+
+    df_read = read_dataframe(path, use_arrow=use_arrow)
+    df_expected = df.copy()
+    if promote_to_multi:
+        geom = df_expected.geometry.iloc[0]
+        if geom.geom_type == "Point":
+            geom = shapely.MultiPoint([geom])
+        elif geom.geom_type == "LineString":
+            geom = shapely.MultiLineString([geom])
+        elif geom.geom_type == "Polygon":
+            geom = shapely.MultiPolygon([geom])
+        df_expected["geometry"] = [geom]
+    assert_geodataframe_equal(df_expected, df_read, check_geom_type=True)
+    assert df_read.geometry.iloc[0].has_z
+    assert df_read.geometry.iloc[0].has_m
+
+
+@pytest.mark.parametrize(
     "encoding, arrow",
     [
         ("utf-8", False),
@@ -2975,7 +3010,7 @@ def test_write_geometry_z_types_auto(
     if mixed_dimensions and DRIVERS[ext] in DRIVERS_NO_MIXED_DIMENSIONS:
         with pytest.raises(
             DataSourceError,
-            match=("Mixed 2D and 3D coordinates are not supported by"),
+            match=("Mixed 2D, 3D and/or 4D coordinates are not supported by"),
         ):
             write_dataframe(gdf, filename, use_arrow=use_arrow)
         return

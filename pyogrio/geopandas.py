@@ -689,6 +689,7 @@ def write_dataframe(
     ):
         tmp_geometry_type = "Unknown"
         has_z = False
+        has_m = False
 
         # If there is data, infer layer geometry type + promote_to_multi
         if not df.empty:
@@ -697,12 +698,17 @@ def write_dataframe(
                 warnings.filterwarnings("ignore", r"GeoSeries\.notna", UserWarning)
                 geometry_notna = geometry.notna()
             has_z_arr = geometry[geometry_notna & (~geometry.is_empty)].has_z
+            has_m_arr = geometry[geometry_notna & (~geometry.is_empty)].has_m
             has_z = has_z_arr.any()
+            has_m = has_m_arr.any()
             all_z = has_z_arr.all()
+            all_m = has_m_arr.all()
 
-            if driver in DRIVERS_NO_MIXED_DIMENSIONS and has_z and not all_z:
+            if driver in DRIVERS_NO_MIXED_DIMENSIONS and (
+                (has_z and not all_z) or (has_m and not all_m)
+            ):
                 raise DataSourceError(
-                    f"Mixed 2D and 3D coordinates are not supported by {driver}"
+                    f"Mixed 2D, 3D and/or 4D coordinates are not supported by {driver}"
                 )
 
             geometry_types = pd.Series(geometry_types_all.unique()).dropna().values
@@ -740,8 +746,13 @@ def write_dataframe(
 
         if geometry_type is None:
             geometry_type = tmp_geometry_type
-            if has_z and geometry_type != "Unknown":
-                geometry_type = f"{geometry_type} Z"
+            if geometry_type != "Unknown":
+                if has_z and has_m:
+                    geometry_type = f"Measured 3D {geometry_type}"
+                elif has_z:
+                    geometry_type = f"{geometry_type} Z"
+                elif has_m:
+                    geometry_type = f"Measured {geometry_type}"
 
     crs = None
     if geometry_column is not None and geometry.crs:

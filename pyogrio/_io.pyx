@@ -2862,8 +2862,6 @@ cdef create_ogr_dataset_layer(
             layer_options = CSLSetNameValue(layer_options, "ENCODING", encoding_c)
 
         # Get geometry type
-        # TODO: this is brittle for 3D / ZM / M types
-        # TODO: fail on M / ZM types
         geometry_code = get_geometry_type_code(geometry_type)
 
     try:
@@ -2938,6 +2936,9 @@ def ogr_write(
     cdef OGRFieldDefnH ogr_fielddef = NULL
     cdef const unsigned char *wkb_buffer = NULL
     cdef unsigned int wkbtype = 0
+    cdef unsigned int wkb_base_type = 0
+    cdef int wkb_has_z = 0
+    cdef int wkb_has_m = 0
     cdef int supports_transactions = 0
     cdef int err = 0
     cdef int i = 0
@@ -3095,6 +3096,33 @@ def ogr_write(
                         (<unsigned int>(wkb_buffer[1]) << 24) + (wkb_buffer[2] << 16) +
                         (wkb_buffer[3] << 8) + wkb_buffer[4]
                     )
+
+                # Extract the base type and Z/M flags from the WKB type to be
+                # able to prepare the type as expected by OGR_G_CreateGeometry.
+                wkb_base_type = wkbtype & 0x3FFFFFFF
+
+                # EWKB uses high-bit flags: 0x80000000 for Z, 0x40000000 for M
+                # Remark: this is the default behavior by shapely/GEOS
+                wkb_has_z = (wkbtype & 0x80000000) != 0
+                wkb_has_m = (wkbtype & 0x40000000) != 0
+
+                # WKB uses ISO SQL/MM offsets: 1000/2000/3000 for Z/M/ZM
+                if wkb_base_type >= 3000:
+                    wkb_base_type -= 3000
+                    wkb_has_z = 1
+                    wkb_has_m = 1
+                elif wkb_base_type >= 2000:
+                    wkb_base_type -= 2000
+                    wkb_has_z = 0
+                    wkb_has_m = 1
+                elif wkb_base_type >= 1000:
+                    wkb_base_type -= 1000
+                    wkb_has_z = 1
+                    wkb_has_m = 0
+
+                wkbtype = OGR_GT_SetModifier(
+                    <OGRwkbGeometryType>wkb_base_type, wkb_has_z, wkb_has_m
+                )
                 ogr_geometry = OGR_G_CreateGeometry(<OGRwkbGeometryType>wkbtype)
                 if ogr_geometry == NULL:
                     raise GeometryError(

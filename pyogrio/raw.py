@@ -54,7 +54,7 @@ def read(
     sql_dialect=None,
     return_fids=False,
     datetime_as_string=False,
-    keep_m=False,
+    keep_m=True,
     **kwargs,
 ):
     """Read OGR data source into numpy arrays.
@@ -154,7 +154,7 @@ def read(
         If True, will return datetime dtypes as detected by GDAL as a string
         array (which can be used to extract time zone info), instead of
         a datetime64 array.
-    keep_m : bool, optional (default: False)
+    keep_m : bool, optional (default: True)
         If True, will keep the M dimension in geometries if present.
 
     **kwargs
@@ -240,7 +240,7 @@ def read_arrow(
     sql_dialect=None,
     return_fids=False,
     datetime_as_string=False,
-    keep_m=False,
+    keep_m=True,
     **kwargs,
 ):
     """Read OGR data source into a pyarrow Table.
@@ -373,7 +373,7 @@ def open_arrow(
     batch_size=65_536,
     use_pyarrow=False,
     datetime_as_string=False,
-    keep_m=False,
+    keep_m=True,
     **kwargs,
 ):
     """Open OGR data source as a stream of Arrow record batches.
