@@ -1961,7 +1961,9 @@ def test_read_zm(line_zm_file, use_arrow):
 @pytest.mark.parametrize("promote_to_multi", [True, False])
 @pytest.mark.requires_arrow_write_api
 def test_write_read_zm(tmp_path, wkt, promote_to_multi, use_arrow):
-    df = gp.GeoDataFrame(data={"id": [0], "geometry": [shapely.from_wkt(wkt)]})
+    df = gp.GeoDataFrame(
+        data={"id": [0], "geometry": [shapely.from_wkt(wkt)]}, crs="EPSG:4326"
+    )
 
     path = tmp_path / "test.gpkg"
     write_dataframe(df, path, promote_to_multi=promote_to_multi, use_arrow=use_arrow)
