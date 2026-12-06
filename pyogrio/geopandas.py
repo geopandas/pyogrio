@@ -659,6 +659,8 @@ def write_dataframe(
     import pandas as pd
     from geopandas.array import to_wkb
 
+    import shapely  # if geopandas is present, shapely is expected to be present
+
     if not isinstance(df, pd.DataFrame):
         raise ValueError("'df' must be a DataFrame or GeoDataFrame")
 
@@ -698,11 +700,14 @@ def write_dataframe(
                 warnings.filterwarnings("ignore", r"GeoSeries\.notna", UserWarning)
                 geometry_notna = geometry.notna()
             has_z_arr = geometry[geometry_notna & (~geometry.is_empty)].has_z
-            has_m_arr = geometry[geometry_notna & (~geometry.is_empty)].has_m
             has_z = has_z_arr.any()
-            has_m = has_m_arr.any()
             all_z = has_z_arr.all()
-            all_m = has_m_arr.all()
+            if SHAPELY_GE_21:
+                has_m_arr = shapely.has_m(
+                    geometry[geometry_notna & (~geometry.is_empty)]
+                )
+                has_m = has_m_arr.any()
+                all_m = has_m_arr.all()
 
             if driver in DRIVERS_NO_MIXED_DIMENSIONS and (
                 (has_z and not all_z) or (has_m and not all_m)
