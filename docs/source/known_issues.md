@@ -18,22 +18,6 @@ subsets of records may yield different data types for the same columns. You
 can use {func}`~pyogrio.read_info` to determine the original data types of each
 column.
 
-## No support for measured geometries
-
-Measured geometry types are not supported for reading or writing. These are not
-supported by the GEOS library and cannot be converted to geometry objects in
-GeoDataFrames.
-
-These are automatically downgraded to their 3D (x,y,z) equivalent and
-a warning is raised.
-
-To ignore this warning:
-
-```python
->>> import warnings
->>> warnings.filterwarnings("ignore", message=".*Measured \(M\) geometry types are not supported.*")
-```
-
 ## No support for curvilinear, triangle, TIN, and surface geometries
 
 Pyogrio does not support curvilinear, triangle, TIN, and surface geometries.
