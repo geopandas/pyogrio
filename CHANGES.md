@@ -4,9 +4,8 @@
 
 ### Improvements
 
--   In `read_dataframe` the Measured dimension is now retained if
-    shapely >= 2.1 and GEOS >= 3.12 for `use_arrow=False` as well. This was already the
-    case for `use_arrow=True` (#593).
+-   In `read_dataframe` the Measured dimension is now retained if shapely >= 2.1.
+    This was already the case for `use_arrow=True` (#593).
 
 ### Packaging
 
