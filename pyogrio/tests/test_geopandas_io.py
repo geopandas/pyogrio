@@ -51,6 +51,7 @@ from pyogrio.tests.conftest import (
     requires_gdal_geos,
     requires_pyarrow_api,
     requires_pyproj,
+    requires_shapely_ge_21,
 )
 
 import pytest
@@ -2907,19 +2908,39 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
             "MultiPolygon Z",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "GeometryCollection Z"),
-        ("Point ZM (0 0 0 0)", "Point ZM"),
-        ("LineString ZM (0 0 0 0, 1 1 0 0)", "LineString ZM"),
-        ("Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))", "Polygon ZM"),
-        ("MultiPoint ZM (0 0 0 0, 1 1 0 0)", "MultiPoint ZM"),
-        (
+        pytest.param(
+            "Point ZM (0 0 0 0)", "Point ZM", marks=requires_shapely_ge_21
+        ),
+        pytest.param(
+            "LineString ZM (0 0 0 0, 1 1 0 0)",
+            "LineString ZM",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))",
+            "Polygon ZM",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPoint ZM (0 0 0 0, 1 1 0 0)",
+            "MultiPoint ZM",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
             "MultiLineString ZM ((0 0 0 0, 1 1 0 0), (2 2 2 2, 3 3 2 2))",
             "MultiLineString ZM",
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "MultiPolygon ZM (((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0)), ((1 1 1 1, 1 2 1 1, 2 2 1 1, 1 1 1 1)))",  # noqa: E501
             "MultiPolygon ZM",
+            marks=requires_shapely_ge_21,
         ),
-        ("GeometryCollection ZM (Point ZM (0 0 0 0))", "GeometryCollection ZM"),
+        pytest.param(
+            "GeometryCollection ZM (Point ZM (0 0 0 0))",
+            "GeometryCollection ZM",
+            marks=requires_shapely_ge_21,
+        ),
     ],
 )
 @pytest.mark.requires_arrow_write_api
@@ -2948,21 +2969,38 @@ def test_write_geometry_types_z_zm(tmp_path, wkt, geom_type, use_arrow):
             "2.5D MultiPolygon",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "2.5D GeometryCollection"),
-        ("Point ZM (0 0 0 0)", "Measured 3D Point"),
-        ("LineString ZM (0 0 0 0, 1 1 0 0)", "Measured 3D LineString"),
-        ("Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))", "Measured 3D Polygon"),
-        ("MultiPoint ZM (0 0 0 0, 1 1 0 0)", "Measured 3D MultiPoint"),
-        (
+        pytest.param(
+            "Point ZM (0 0 0 0)", "Measured 3D Point", marks=requires_shapely_ge_21
+        ),
+        pytest.param(
+            "LineString ZM (0 0 0 0, 1 1 0 0)",
+            "Measured 3D LineString",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))",
+            "Measured 3D Polygon",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPoint ZM (0 0 0 0, 1 1 0 0)",
+            "Measured 3D MultiPoint",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
             "MultiLineString ZM ((0 0 0 0, 1 1 0 0), (2 2 2 2, 3 3 2 2))",
             "Measured 3D MultiLineString",
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "MultiPolygon ZM (((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0)), ((1 1 1 1, 1 2 1 1, 2 2 1 1, 1 1 1 1)))",  # noqa: E501
             "Measured 3D MultiPolygon",
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "GeometryCollection ZM (Point ZM (0 0 0 0))",
             "Measured 3D GeometryCollection",
+            marks=requires_shapely_ge_21,
         ),
     ],
 )
