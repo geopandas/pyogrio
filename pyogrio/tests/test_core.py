@@ -300,9 +300,7 @@ def test_list_layers(
         [["naturalearth_lowres", "MultiPolygon"]],
     )
 
-    assert array_equal(
-        list_layers(line_zm_file), [["line_zm", "LineString ZM"]]
-    )
+    assert array_equal(list_layers(line_zm_file), [["line_zm", "LineString ZM"]])
 
     # Curve / surface types are downgraded to plain types
     assert array_equal(list_layers(curve_file), [["curve", "LineString"]])
