@@ -301,7 +301,7 @@ def test_list_layers(
     )
 
     assert array_equal(
-        list_layers(line_zm_file), [["line_zm", "Measured 3D LineString"]]
+        list_layers(line_zm_file), [["line_zm", "LineString ZM"]]
     )
 
     # Curve / surface types are downgraded to plain types
@@ -718,7 +718,7 @@ def test_read_info_without_geometry(no_geometry_file):
 
 
 def test_read_info_zm(line_zm_file):
-    assert read_info(line_zm_file)["geometry_type"] == "Measured 3D LineString"
+    assert read_info(line_zm_file)["geometry_type"] == "LineString ZM"
 
 
 @pytest.mark.parametrize(

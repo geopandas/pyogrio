@@ -2895,34 +2895,44 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
 
 
 @pytest.mark.parametrize(
-    "wkt,geom_types",
+    "wkt,geom_type",
     [
-        ("Point Z (0 0 0)", ["2.5D Point", "Point Z"]),
-        ("LineString Z (0 0 0, 1 1 0)", ["2.5D LineString", "LineString Z"]),
-        ("Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))", ["2.5D Polygon", "Polygon Z"]),
-        ("MultiPoint Z (0 0 0, 1 1 0)", ["2.5D MultiPoint", "MultiPoint Z"]),
-        (
-            "MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))",
-            ["2.5D MultiLineString", "MultiLineString Z"],
-        ),
+        ("Point Z (0 0 0)", "Point Z"),
+        ("LineString Z (0 0 0, 1 1 0)", "LineString Z"),
+        ("Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))", "Polygon Z"),
+        ("MultiPoint Z (0 0 0, 1 1 0)", "MultiPoint Z"),
+        ("MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))", "MultiLineString Z"),
         (
             "MultiPolygon Z (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
-            ["2.5D MultiPolygon", "MultiPolygon Z"],
+            "MultiPolygon Z",
+        ),
+        ("GeometryCollection Z (Point Z (0 0 0))", "GeometryCollection Z"),
+        ("Point ZM (0 0 0 0)", "Point ZM"),
+        ("LineString ZM (0 0 0 0, 1 1 0 0)", "LineString ZM"),
+        ("Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))", "Polygon ZM"),
+        ("MultiPoint ZM (0 0 0 0, 1 1 0 0)", "MultiPoint ZM"),
+        (
+            "MultiLineString ZM ((0 0 0 0, 1 1 0 0), (2 2 2 2, 3 3 2 2))",
+            "MultiLineString ZM",
         ),
         (
-            "GeometryCollection Z (Point Z (0 0 0))",
-            ["2.5D GeometryCollection", "GeometryCollection Z"],
+            "MultiPolygon ZM (((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0)), ((1 1 1 1, 1 2 1 1, 2 2 1 1, 1 1 1 1)))",  # noqa: E501
+            "MultiPolygon ZM",
         ),
+        ("GeometryCollection ZM (Point ZM (0 0 0 0))", "GeometryCollection ZM"),
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_z_types(tmp_path, wkt, geom_types, use_arrow):
+def test_write_geometry_types_z_zm(tmp_path, wkt, geom_type, use_arrow):
     filename = tmp_path / "test.fgb"
     gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
-    for geom_type in geom_types:
-        write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type)
-        df = read_dataframe(filename)
-        assert_geodataframe_equal(df, gdf)
+    write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type)
+
+    df = read_dataframe(filename)
+    assert_geodataframe_equal(df, gdf)
+
+    info = read_info(filename)
+    assert info["geometry_type"] == geom_type
 
 
 @pytest.mark.parametrize(
@@ -2938,17 +2948,40 @@ def test_write_geometry_z_types(tmp_path, wkt, geom_types, use_arrow):
             "2.5D MultiPolygon",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "2.5D GeometryCollection"),
+        ("Point ZM (0 0 0 0)", "Measured 3D Point"),
+        ("LineString ZM (0 0 0 0, 1 1 0 0)", "Measured 3D LineString"),
+        ("Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))", "Measured 3D Polygon"),
+        ("MultiPoint ZM (0 0 0 0, 1 1 0 0)", "Measured 3D MultiPoint"),
+        (
+            "MultiLineString ZM ((0 0 0 0, 1 1 0 0), (2 2 2 2, 3 3 2 2))",
+            "Measured 3D MultiLineString",
+        ),
+        (
+            "MultiPolygon ZM (((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0)), ((1 1 1 1, 1 2 1 1, 2 2 1 1, 1 1 1 1)))",  # noqa: E501
+            "Measured 3D MultiPolygon",
+        ),
+        (
+            "GeometryCollection ZM (Point ZM (0 0 0 0))",
+            "Measured 3D GeometryCollection",
+        ),
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_types_old(tmp_path, wkt, geom_type_old, use_arrow):
+def test_write_geometry_types_z_zm_old(tmp_path, wkt, geom_type_old, use_arrow):
     """Test the old geometry type names for backwards compatibility."""
     filename = tmp_path / "test.fgb"
     gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
-    write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type_old)
+    with pytest.warns(FutureWarning, match="geometry type name .* is deprecated"):
+        write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type_old)
 
     df = read_dataframe(filename)
     assert_geodataframe_equal(df, gdf)
+
+    # The geometry type reported is the new one.
+    info = read_info(filename)
+    geom_type_parts = wkt.split(" ")
+    geom_type_new = f"{geom_type_parts[0]} {geom_type_parts[1]}"
+    assert info["geometry_type"] == geom_type_new
 
 
 @pytest.mark.parametrize("ext", ALL_EXTS)

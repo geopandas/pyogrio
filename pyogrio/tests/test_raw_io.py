@@ -507,7 +507,7 @@ def test_write_read_zm_wkb_types(tmp_path, wkb_input_type):
 
     geom = wkb if wkb_input_type == "WKB" else ewkb
     geometry = np.array([bytes.fromhex(geom)], dtype=object)
-    geometry_type = "Measured 3D Point"
+    geometry_type = "Point ZM"
     field_data = [np.array([1], dtype="int32")]
     fields = ["col"]
     meta = {"geometry_type": geometry_type, "crs": "EPSG:4326"}

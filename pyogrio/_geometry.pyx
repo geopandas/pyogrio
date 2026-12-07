@@ -1,3 +1,5 @@
+import warnings
+
 from pyogrio._ogr cimport *
 from pyogrio._err cimport *
 from pyogrio._err import CPLE_BaseError, NullPointerError
@@ -137,6 +139,7 @@ cdef OGRwkbGeometryType get_geometry_type_code(str geometry_type) except *:
         warnings.warn(
             f"geometry type name '{geometry_type}' is deprecated, please use "
             f"'{GEOMETRY_TYPES[geometry_type_code]}' instead.",
+            category=FutureWarning,
             stacklevel=2
         )
         return geometry_type_code
