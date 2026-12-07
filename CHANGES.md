@@ -2,6 +2,14 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
+### Potentially breaking changes
+
+-   The `geometry_type` returned for layers with a Measured dimension in
+    `read_info` has been standardized to the WKT geometry types: e.g.
+    'Point ZM' instead of 'Measured 3D Point'. Using the old geometry types
+    has also been deprecated in e.g. `write_dataframe`: a `FutureWarning  will
+    be given if an old type is passed for the `geometry_type` parameter (#593).
+
 ### Improvements
 
 -   In `read_dataframe` the Measured dimension is now retained if shapely >= 2.1.
