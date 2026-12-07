@@ -2925,6 +2925,32 @@ def test_write_geometry_z_types(tmp_path, wkt, geom_types, use_arrow):
         assert_geodataframe_equal(df, gdf)
 
 
+@pytest.mark.parametrize(
+    "wkt, geom_type_old",
+    [
+        ("Point Z (0 0 0)", "2.5D Point"),
+        ("LineString Z (0 0 0, 1 1 0)", "2.5D LineString"),
+        ("Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))", "2.5D Polygon"),
+        ("MultiPoint Z (0 0 0, 1 1 0)", "2.5D MultiPoint"),
+        ("MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))", "2.5D MultiLineString"),
+        (
+            "MultiPolygon Z (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
+            "2.5D MultiPolygon",
+        ),
+        ("GeometryCollection Z (Point Z (0 0 0))", "2.5D GeometryCollection"),
+    ],
+)
+@pytest.mark.requires_arrow_write_api
+def test_write_geometry_types_old(tmp_path, wkt, geom_type_old, use_arrow):
+    """Test the old geometry type names for backwards compatibility."""
+    filename = tmp_path / "test.fgb"
+    gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
+    write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type_old)
+
+    df = read_dataframe(filename)
+    assert_geodataframe_equal(df, gdf)
+
+
 @pytest.mark.parametrize("ext", ALL_EXTS)
 @pytest.mark.parametrize(
     "test_descr, exp_geometry_type, mixed_dimensions, wkt",
