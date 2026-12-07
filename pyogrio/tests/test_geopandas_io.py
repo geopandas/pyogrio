@@ -2908,9 +2908,7 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
             "MultiPolygon Z",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "GeometryCollection Z"),
-        pytest.param(
-            "Point ZM (0 0 0 0)", "Point ZM", marks=requires_shapely_ge_21
-        ),
+        pytest.param("Point ZM (0 0 0 0)", "Point ZM", marks=requires_shapely_ge_21),
         pytest.param(
             "LineString ZM (0 0 0 0, 1 1 0 0)",
             "LineString ZM",
