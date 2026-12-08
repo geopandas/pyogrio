@@ -82,10 +82,18 @@ repair-wheel-command = [
 
 [tool.cibuildwheel.windows]
 before-build = "pip install delvewheel"
-repair-wheel-command = "delvewheel repair --add-path C:/vcpkg/installed/x64-windows-dynamic-release/bin -w {dest_dir} {wheel}"
+repair-wheel-command = "delvewheel repair --add-path %VCPKG_INSTALL%/bin -w {dest_dir} {wheel}"
 
 [tool.cython-lint]
 ignore = ["E265", "E222"]
+
+[tool.pytest]
+testpaths = ["pyogrio/tests"]
+
+markers = [
+    "network: marks tests that require a network connection",
+    "requires_arrow_write_api: marks tests that require the Arrow write API",
+]
 
 [tool.versioneer]
 VCS = "git"

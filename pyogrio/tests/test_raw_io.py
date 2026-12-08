@@ -506,7 +506,8 @@ def test_write_geojson(tmp_path, naturalearth_lowres):
 
     assert filename.exists()
 
-    data = json.loads(open(filename).read())
+    with open(filename) as f:
+        data = json.load(f)
 
     assert data["type"] == "FeatureCollection"
     assert data["name"] == "test"
@@ -780,6 +781,7 @@ def test_write_unsupported(tmp_path, naturalearth_lowres):
         write(filename, geometry, field_data, driver="TopoJSON", **meta)
 
 
+@pytest.mark.filterwarnings("ignore:HTTP response code on .* 403")
 def test_write_gdalclose_error(naturalearth_lowres):
     meta, _, geometry, field_data = read(naturalearth_lowres)
 
@@ -918,7 +920,7 @@ def test_read_write_datetime(tmp_path):
             dtype="datetime64[ns]",
         ),
         # Remark: a None value is automatically converted to np.datetime64("NaT")
-        np.array([np.datetime64("NaT"), None], dtype="datetime64[ms]"),
+        np.array(["NaT", None], dtype="datetime64[ms]"),
     ]
     fields = [
         "datetime64_d",

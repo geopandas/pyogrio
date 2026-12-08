@@ -32,6 +32,7 @@ from pyogrio._compat import (
     PANDAS_GE_22,
     PANDAS_GE_23,
     PANDAS_GE_30,
+    PANDAS_GE_31,
     SHAPELY_GE_21,
 )
 from pyogrio.errors import DataLayerError, DataSourceError, FeatureError, GeometryError
@@ -44,6 +45,7 @@ from pyogrio.tests.conftest import (
     ALL_EXTS,
     DRIVERS,
     GDAL_HAS_PARQUET_DRIVER,
+    PROJ_WARNINGS,
     START_FID,
     requires_arrow_write_api,
     requires_gdal_geos,
@@ -78,9 +80,10 @@ try:
 except ImportError:
     pass
 
-
 pytest.importorskip("geopandas")
 
+if not HAS_PYPROJ:
+    pytestmark = PROJ_WARNINGS
 
 NE_KWARGS = dict()
 if __gdal_version__ >= (3, 14):
@@ -1034,11 +1037,14 @@ def test_write_read_datetime_tz_mixed_offsets(
         ],
     ],
 )
-@pytest.mark.requires_arrow_write_api
 @pytest.mark.skipif(
     not GDAL_GE_311,
     reason="before GDAL 3.11, datetimes weren't handled as well",
 )
+@pytest.mark.filterwarnings(
+    "ignore: Non-conformant content for record 1 in column dates"
+)
+@pytest.mark.requires_arrow_write_api
 def test_write_read_datetime_tz_offsets_None(tmp_path, dates, use_arrow):
     """Test writing a column with datetimes with and without time zone offsets."""
     df = gp.GeoDataFrame(
@@ -1137,13 +1143,17 @@ def test_write_read_datetime_tz_objects(
 
         # Subtract 5 hours from the expected datetimes to match the wrong result.
         if datetime_as_string:
-            exp_df["dates"] = pd.Series(
-                [
+            if PANDAS_GE_31:
+                strings = [
+                    "2020-01-01T04:00:00.123-05:00",
+                    "2020-01-01T05:00:00.000-05:00",
+                ]
+            else:
+                strings = [
                     "2020-01-01T04:00:00.123000-05:00",
                     "2020-01-01T05:00:00-05:00",
-                    np.nan,
                 ]
-            )
+            exp_df["dates"] = pd.Series(strings + [np.nan])
         else:
             exp_df["dates"] = exp_df.dates - pd.Timedelta(hours=5)
             if PANDAS_GE_20:
@@ -1166,13 +1176,17 @@ def test_write_read_datetime_tz_objects(
         assert is_string_dtype(result.dates.dtype)
         if use_arrow and __gdal_version__ < (3, 11, 0):
             # With GDAL < 3.11 with arrow, datetime columns are written as string type
-            exp_df["dates"] = pd.Series(
-                [
+            if PANDAS_GE_31:
+                strings = [
+                    "2020-01-01T09:00:00.123-05:00",
+                    "2020-01-01T10:00:00.000-05:00",
+                ]
+            else:
+                strings = [
                     "2020-01-01T09:00:00.123000-05:00",
                     "2020-01-01T10:00:00-05:00",
-                    np.nan,
                 ]
-            )
+            exp_df["dates"] = pd.Series(strings + [np.nan])
         else:
             exp_df["dates"] = pd.Series(
                 ["2020-01-01T09:00:00.123-05:00", "2020-01-01T10:00:00-05:00", np.nan]
@@ -1246,7 +1260,6 @@ def test_write_read_datetime_utc(
         assert_geodataframe_equal(result, df)
 
 
-@pytest.mark.requires_arrow_write_api
 @pytest.mark.parametrize(
     "ext, use_arrow, expected_result",
     [
@@ -1260,6 +1273,8 @@ def test_write_read_datetime_utc(
         (".shp", True, "second_column_dropped"),
     ],
 )
+@pytest.mark.filterwarnings("ignore: Normalized/laundered field name")
+@pytest.mark.requires_arrow_write_api
 def test_write_read_column_names_casing(tmp_path, ext, use_arrow, expected_result):
     """Test writing and reading a file with column names that only differ in casing.
 
@@ -1330,7 +1345,7 @@ def test_read_fid_as_index(naturalearth_lowres_all_ext, use_arrow):
     )
     fids_expected = pd.Index([2, 3], name="fid")
     fids_expected += START_FID[naturalearth_lowres_all_ext.suffix]
-    assert_index_equal(df.index, fids_expected)
+    assert_index_equal(df.index, fids_expected, exact="equiv")
 
 
 def test_read_fid_as_index_only(naturalearth_lowres, use_arrow):
@@ -2373,10 +2388,12 @@ def test_write_dataframe_gdal_options_unknown(tmp_path, naturalearth_lowres, use
 def _get_gpkg_table_names(path):
     import sqlite3
 
-    con = sqlite3.connect(path)
-    cursor = con.cursor()
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-    result = cursor.fetchall()
+    # Use contextlib.closing to ensure the connection is closed because without
+    # it it only ensures the transaction is properly closed.
+    with contextlib.closing(sqlite3.connect(path)) as con:
+        cursor = con.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        result = cursor.fetchall()
     return [res[0] for res in result]
 
 
@@ -2960,8 +2977,9 @@ def test_write_geometry_z_types_auto(
     assert info["geometry_type"] == exp_geometry_type
 
     result_gdf = read_dataframe(filename)
-    if ext == ".geojsonl":
-        result_gdf.crs = "EPSG:4326"
+    if ext == ".geojsonl" and HAS_PYPROJ:
+        # some cases come back as 3D geographic CRS
+        result_gdf = result_gdf.set_crs("EPSG:4326", allow_override=True)
 
     assert_geodataframe_equal(gdf, result_gdf)
 
