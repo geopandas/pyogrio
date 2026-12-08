@@ -4,7 +4,9 @@ FROM quay.io/pypa/manylinux2014_x86_64:2026.11.14-1
 # - vcpkg needs: curl zip unzip tar ninja
 # - openssl needs IPC-Cmd and perl-core (https://github.com/microsoft/vcpkg/issues/24988, https://github.com/openssl/openssl/issues/28579)
 # - libspatialite needs full autotools suite to build (autoconf autoconf-archive automake libtool)
-RUN yum install -y curl unzip zip tar perl-core perl-IPC-Cmd autoconf autoconf-archive automake libtool
+RUN yum install -y curl unzip zip tar perl-core perl-IPC-Cmd autoconf autoconf-archive automake libtool && \
+    yum clean all && \
+    rm -rf /var/cache/yum
 
 # require python >= 3.7 (python 3.6 is default on base image) for meson
 RUN ln -s /opt/python/cp312-cp312/bin/python3 /usr/bin/python3
