@@ -104,7 +104,9 @@ foreach(module ${CYTHON_EXTENSIONS})
     LANGUAGE C
     INCLUDE_DIRECTORIES "./${SKBUILD_PROJECT_NAME}"
     OUTPUT_VARIABLE ${module}_c
-    CYTHON_ARGS "-E" "CTE_GDAL_MAJOR=${GDAL_VERSION_MAJOR},CTE_GDAL_MINOR=${GDAL_VERSION_MINOR},CTE_GDAL_PATCH=${GDAL_VERSION_PATCH}"
+    CYTHON_ARGS -X language_level=3
+                -X freethreading_compatible=True
+                -E "CTE_GDAL_MAJOR=${GDAL_VERSION_MAJOR},CTE_GDAL_MINOR=${GDAL_VERSION_MINOR},CTE_GDAL_PATCH=${GDAL_VERSION_PATCH}"
   )
 
   # Build python extension module from the cython generated .c file
