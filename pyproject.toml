@@ -61,7 +61,6 @@ Repository = "https://github.com/geopandas/pyogrio"
 # ninja is too old (e.g. the ninja-build package on manylinux images)
 ninja.version = ">=1.10"
 
-
 sdist.exclude = [
     ".github",
     "benchmarks",
@@ -69,6 +68,7 @@ sdist.exclude = [
     ".gitattributes",
     ".pre-commit-config.yaml",
 ]
+wheel.exclude = ["**.pyx", "**.pxd", "**.h"]
 
 [[tool.scikit-build.overrides]]
 # When building against the Limited API (for stable abi3 wheels), set the
