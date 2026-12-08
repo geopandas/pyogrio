@@ -61,6 +61,16 @@ Repository = "https://github.com/geopandas/pyogrio"
 # ninja is too old (e.g. the ninja-build package on manylinux images)
 ninja.version = ">=1.10"
 
+[[tool.scikit-build.overrides]]
+# When building against the Limited API (for stable abi3 wheels), set the
+# appropriate wheel.py-api tag. scikit-build-core will automatically only actually
+# target the stable ABI if the python version is >= the tag version, and the
+# interpreter supports it (CPython, non-freethreaded)
+if.env.PYOGRIO_LIMITED_API = true
+wheel.py-api = "cp311"
+# python_add_library(... USE_SABI) requires CMake >= 3.26
+cmake.version = ">=3.26"
+
 [tool.cibuildwheel]
 skip = ["*musllinux*"]
 archs = ["auto64"]

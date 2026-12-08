@@ -3,7 +3,7 @@ project(${SKBUILD_PROJECT_NAME} LANGUAGES C)
 
 find_package(
   Python
-  COMPONENTS Interpreter Development.Module
+  COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT}
   REQUIRED)
 find_package(Cython MODULE REQUIRED VERSION 3.1)
 include(UseCython)
@@ -91,6 +91,17 @@ message(STATUS "Found GDAL: ${GDAL_VERSION}")
 
 ## Setup and build Cython modules
 
+if(SKBUILD_SABI_VERSION)
+  if(CMAKE_VERSION VERSION_LESS 3.26)
+    message(FATAL_ERROR
+      "Building against the Limited API requires CMake >= 3.26 (found ${CMAKE_VERSION})")
+  endif()
+  message(STATUS "Building against the Limited API ${SKBUILD_SABI_VERSION}")
+  set(_sabi_args USE_SABI ${SKBUILD_SABI_VERSION})
+else()
+  set(_sabi_args "")
+endif()
+
 set(CYTHON_EXTENSIONS
     _err
     _geometry
@@ -110,7 +121,7 @@ foreach(module ${CYTHON_EXTENSIONS})
   )
 
   # Build python extension module from the cython generated .c file
-  python_add_library(${module} MODULE "${${module}_c}" WITH_SOABI)
+  python_add_library(${module} MODULE "${${module}_c}" WITH_SOABI ${_sabi_args})
   # https://gdal.org/en/stable/development/cmake.html
   target_link_libraries(${module} PRIVATE GDAL::GDAL)
   # Explicitly include the source directory for compilation (to find arrow_abi.h header file)
