@@ -1,4 +1,4 @@
-FROM quay.io/pypa/manylinux_2_28_x86_64:2026.11.14-1
+FROM quay.io/pypa/manylinux_2_28_aarch64:2026.11.14-1
 
 # Additional system dependencies:
 # - vcpkg needs: curl zip unzip tar ninja
@@ -13,7 +13,12 @@ RUN git clone https://github.com/Microsoft/vcpkg.git /opt/vcpkg && \
 ENV VCPKG_INSTALLATION_ROOT="/opt/vcpkg"
 ENV PATH="${PATH}:/opt/vcpkg"
 
-ENV VCPKG_DEFAULT_TRIPLET="x64-linux-dynamic-release"
+ENV VCPKG_DEFAULT_TRIPLET="arm64-linux-dynamic-release"
+# pkgconf fails to build with default debug mode of arm64-linux host
+ENV VCPKG_DEFAULT_HOST_TRIPLET="arm64-linux-release"
+
+# Must be set when building on arm
+ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 
 # mkdir & touch -> workaround for https://github.com/microsoft/vcpkg/issues/27786
 RUN bootstrap-vcpkg.sh && \
@@ -22,10 +27,10 @@ RUN bootstrap-vcpkg.sh && \
     vcpkg integrate install && \
     vcpkg integrate bash
 
-COPY ci/custom-triplets/x64-linux-dynamic-release.cmake opt/vcpkg/custom-triplets/x64-linux-dynamic-release.cmake
-COPY ci/vcpkg.json opt/vcpkg/
+COPY ci/wheels/custom-triplets/arm64-linux-dynamic-release.cmake opt/vcpkg/custom-triplets/arm64-linux-dynamic-release.cmake
+COPY ci/wheels/vcpkg.json opt/vcpkg/
 
-ENV LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:/opt/vcpkg/installed/x64-linux-dynamic-release/lib"
+ENV LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:/opt/vcpkg/installed/arm64-linux-dynamic-release/lib"
 RUN vcpkg install --overlay-triplets=opt/vcpkg/custom-triplets \
     --feature-flags="versions,manifests" \
     --x-manifest-root=opt/vcpkg \
