@@ -46,7 +46,9 @@ def _try_parse_datetime(ser, datetime_as_string: bool, mixed_offsets_as_utc: boo
     from pandas.api.types import is_string_dtype
 
     datetime_kwargs = {}
-    if datetime_as_string:
+    if datetime_as_string or (
+        __gdal_version__ < (3, 7, 0) and is_string_dtype(ser.dtype)
+    ):
         if not is_string_dtype(ser.dtype):
             # Support to return datetimes as strings using arrow only available for
             # GDAL >= 3.11, so convert to string here if needed.

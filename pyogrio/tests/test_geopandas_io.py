@@ -1021,6 +1021,8 @@ def test_write_read_datetime_tz_mixed_offsets(
         if __gdal_version__ < (3, 7, 0):
             assert is_string_dtype(result.dates.dtype)
             result["dates"] = result["dates"].astype(object)
+            # With GDAL < 3.7, time zone minutes aren't included in the string
+            result["dates"] = result["dates"].str.slice(0, -3)
         else:
             assert is_object_dtype(result.dates.dtype)
         assert_geodataframe_equal(result, df)
