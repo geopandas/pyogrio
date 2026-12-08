@@ -38,8 +38,9 @@ geopandas = ["geopandas"]
 [dependency-groups]
 build = [
     # keep in sync with a superset of [build-system.requires]
-    "setuptools>=77",
-    "Cython>=3.1",
+    "scikit-build-core",
+    "cython>=3.1",
+    "cython-cmake",
     "versioneer[toml]>=0.28,<0.30",
 ]
 benchmarks = ["pytest-benchmark"]
@@ -89,22 +90,16 @@ build-verbosity = 3
 
 [tool.cibuildwheel.environment]
 VCPKG_INSTALL = "$VCPKG_INSTALLATION_ROOT/installed/$VCPKG_DEFAULT_TRIPLET"
-GDAL_INCLUDE_PATH = "$VCPKG_INSTALL/include"
-GDAL_LIBRARY_PATH = "$VCPKG_INSTALL/lib"
-# GDAL_VERSION is set in release.yml
 PYOGRIO_PACKAGE_DATA = 1
 PYOGRIO_LIMITED_API = 1
 GDAL_DATA = "$VCPKG_INSTALL/share/gdal"
 PROJ_DATA = "$VCPKG_INSTALL/share/proj"
 MACOSX_DEPLOYMENT_TARGET = "12.0"
 
-[tool.cibuildwheel.linux]
-environment-pass = ["GDAL_VERSION"]
-
 [tool.cibuildwheel.macos]
 repair-wheel-command = [
-    "DYLD_LIBRARY_PATH=$GDAL_LIBRARY_PATH delocate-listdeps {wheel}",
-    "DYLD_LIBRARY_PATH=$GDAL_LIBRARY_PATH delocate-wheel --require-archs {delocate_archs} -w {dest_dir} {wheel}",
+    "DYLD_LIBRARY_PATH=$VCPKG_INSTALL/lib delocate-listdeps {wheel}",
+    "DYLD_LIBRARY_PATH=$VCPKG_INSTALL/lib delocate-wheel --require-archs {delocate_archs} -w {dest_dir} {wheel}",
 ]
 
 [tool.cibuildwheel.windows]
@@ -137,7 +132,6 @@ extend-exclude = [
     "benchmarks/*",
     "pyogrio/_version.py",
     "conf.py",
-    "setup.py",
 ]
 
 [tool.ruff.lint]

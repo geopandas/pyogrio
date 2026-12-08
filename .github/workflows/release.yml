@@ -10,9 +10,8 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "ci/**"
-      - "MANIFEST.in"
       - "pyproject.toml"
-      - "setup.py"
+      - "CMakeLists.txt"
   workflow_dispatch:
 
 permissions: {}
@@ -48,7 +47,7 @@ jobs:
       - name: Build a source tarball
         run: |
           python -m pip install --upgrade pip
-          python -m pip install build setuptools
+          python -m pip install build
           python -m build --sdist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
