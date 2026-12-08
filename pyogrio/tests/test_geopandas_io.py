@@ -933,7 +933,11 @@ def test_write_read_datetime_tz_localized_mixed_offset(
     elif mixed_offsets_as_utc:
         assert isinstance(result.dates.dtype, pd.DatetimeTZDtype)
     else:
-        assert is_object_dtype(result.dates.dtype)
+        if __gdal_version__ < (3, 7, 0):
+            assert is_string_dtype(result.dates.dtype)
+            result["dates"] = result["dates"].astype(object)
+        else:
+            assert is_object_dtype(result.dates.dtype)
 
     # Check isna for the third value seperately as depending on versions this is
     # different + pandas 3.0 assert_series_equal becomes strict about this.
