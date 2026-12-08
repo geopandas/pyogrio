@@ -35,7 +35,12 @@ RUN vcpkg install --overlay-triplets=opt/vcpkg/custom-triplets \
     --feature-flags="versions,manifests" \
     --x-manifest-root=opt/vcpkg \
     --x-install-root=opt/vcpkg/installed && \
-    vcpkg list
+    vcpkg list && \
+    # remove build artifacts to reduce image size (we only need /opt/vcpkg/installed)
+    rm -rf /opt/vcpkg/buildtrees /opt/vcpkg/packages /opt/vcpkg/downloads /root/.cache/vcpkg && \
+    # the static libraries of the dependencies are linked into the shared libgdal
+    # with the custom triplet, so they can be removed after installing
+    rm -f /opt/vcpkg/installed/${VCPKG_DEFAULT_TRIPLET}/lib/*.a
 
 # setting git safe directory is required for properly building wheels when
 # git >= 2.35.3
