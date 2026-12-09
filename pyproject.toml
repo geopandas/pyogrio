@@ -81,6 +81,11 @@ wheel.py-api = "cp311"
 # python_add_library(... USE_SABI) requires CMake >= 3.26
 cmake.version = ">=3.26"
 
+[[tool.scikit-build.overrides]]
+# When building in editable mode, default to use a reusable build directory
+if.state = "editable"
+build-dir = "build/{wheel_tag}"
+
 [tool.cibuildwheel]
 skip = ["*musllinux*"]
 archs = ["auto64"]
