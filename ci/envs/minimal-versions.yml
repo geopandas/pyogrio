@@ -7,7 +7,7 @@ dependencies:
   - libgdal  # gdal < 3.9 wasn't split up yet
   - numpy
   - pandas=1.5
-  # - pyarrow-core
+  # - pyarrow-core  # If this is added, the environment doesn't resolve anymore
   - shapely=2.0
   - pytest
   - pytest-cov

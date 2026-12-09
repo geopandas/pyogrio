@@ -2910,93 +2910,68 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
 
 
 @pytest.mark.parametrize(
-    "wkt,geom_type",
+    "wkt",
     [
-        ("Point Z (0 0 0)", "Point Z"),
-        ("LineString Z (0 0 0, 1 1 0)", "LineString Z"),
-        ("Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))", "Polygon Z"),
-        ("MultiPoint Z (0 0 0, 1 1 0)", "MultiPoint Z"),
-        ("MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))", "MultiLineString Z"),
+        ("Point Z (0 0 0)"),
+        ("LineString Z (0 0 0, 1 1 0)"),
+        ("Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))"),
+        ("MultiPoint Z (0 0 0, 1 1 0)"),
+        ("MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))"),
         (
-            "MultiPolygon Z (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
-            "MultiPolygon Z",
+            "MultiPolygon Z (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))"  # noqa: E501
         ),
-        ("GeometryCollection Z (Point Z (0 0 0))", "GeometryCollection Z"),
-        pytest.param("Point M (0 0 0)", "Point M", marks=requires_shapely_ge_21),
+        ("GeometryCollection Z (Point Z (0 0 0))"),
+        pytest.param("Point M (0 0 0)", marks=requires_shapely_ge_21),
+        pytest.param("LineString M (0 0 0, 1 1 0)", marks=requires_shapely_ge_21),
         pytest.param(
-            "LineString M (0 0 0, 1 1 0)",
-            "LineString M",
-            marks=requires_shapely_ge_21,
+            "Polygon M ((0 0 0, 0 1 0, 1 1 0, 0 0 0))", marks=requires_shapely_ge_21
         ),
-        pytest.param(
-            "Polygon M ((0 0 0, 0 1 0, 1 1 0, 0 0 0))",
-            "Polygon M",
-            marks=requires_shapely_ge_21,
-        ),
-        pytest.param(
-            "MultiPoint M (0 0 0, 1 1 0)",
-            "MultiPoint M",
-            marks=requires_shapely_ge_21,
-        ),
+        pytest.param("MultiPoint M (0 0 0, 1 1 0)", marks=requires_shapely_ge_21),
         pytest.param(
             "MultiLineString M ((0 0 0, 1 1 0), (2 2 2, 3 3 2))",
-            "MultiLineString M",
             marks=requires_shapely_ge_21,
         ),
         pytest.param(
             "MultiPolygon M (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
-            "MultiPolygon M",
             marks=requires_shapely_ge_21,
         ),
         pytest.param(
             "GeometryCollection M (Point M (0 0 0))",
-            "GeometryCollection M",
             marks=requires_shapely_ge_21,
         ),
-        pytest.param("Point ZM (0 0 0 0)", "Point ZM", marks=requires_shapely_ge_21),
-        pytest.param(
-            "LineString ZM (0 0 0 0, 1 1 0 0)",
-            "LineString ZM",
-            marks=requires_shapely_ge_21,
-        ),
+        pytest.param("Point ZM (0 0 0 0)", marks=requires_shapely_ge_21),
+        pytest.param("LineString ZM (0 0 0 0, 1 1 0 0)", marks=requires_shapely_ge_21),
         pytest.param(
             "Polygon ZM ((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0))",
-            "Polygon ZM",
             marks=requires_shapely_ge_21,
         ),
-        pytest.param(
-            "MultiPoint ZM (0 0 0 0, 1 1 0 0)",
-            "MultiPoint ZM",
-            marks=requires_shapely_ge_21,
-        ),
+        pytest.param("MultiPoint ZM (0 0 0 0, 1 1 0 0)", marks=requires_shapely_ge_21),
         pytest.param(
             "MultiLineString ZM ((0 0 0 0, 1 1 0 0), (2 2 2 2, 3 3 2 2))",
-            "MultiLineString ZM",
             marks=requires_shapely_ge_21,
         ),
         pytest.param(
             "MultiPolygon ZM (((0 0 0 0, 0 1 0 0, 1 1 0 0, 0 0 0 0)), ((1 1 1 1, 1 2 1 1, 2 2 1 1, 1 1 1 1)))",  # noqa: E501
-            "MultiPolygon ZM",
             marks=requires_shapely_ge_21,
         ),
         pytest.param(
-            "GeometryCollection ZM (Point ZM (0 0 0 0))",
-            "GeometryCollection ZM",
-            marks=requires_shapely_ge_21,
+            "GeometryCollection ZM (Point ZM (0 0 0 0))", marks=requires_shapely_ge_21
         ),
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_types_z_m(tmp_path, wkt, geom_type, use_arrow):
+def test_write_geometry_types_z_m(tmp_path, wkt, use_arrow):
     filename = tmp_path / "test.fgb"
     gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
-    write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type)
+    write_dataframe(gdf, filename, use_arrow=use_arrow)
 
     df = read_dataframe(filename)
     assert_geodataframe_equal(df, gdf)
 
     info = read_info(filename)
-    assert info["geometry_type"] == geom_type
+    geom_type_parts = wkt.split(" ")
+    exp_geom_type = f"{geom_type_parts[0]} {geom_type_parts[1]}"
+    assert info["geometry_type"] == exp_geom_type
 
 
 @pytest.mark.parametrize(
@@ -3101,6 +3076,8 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
     "test_descr, exp_geometry_type, mixed_dimensions, wkt",
     [
         ("1 Point Z", "Point Z", False, ["Point Z (0 0 0)"]),
+        ("1 Point M", "Point M", False, ["Point M (0 0 0)"]),
+        ("1 Point ZM", "Point ZM", False, ["Point ZM (0 0 0 0)"]),
         ("1 LineString Z", "LineString Z", False, ["LineString Z (0 0 0, 1 1 0)"]),
         (
             "1 Polygon Z",
@@ -3109,6 +3086,13 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             ["Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))"],
         ),
         ("1 MultiPoint Z", "MultiPoint Z", False, ["MultiPoint Z (0 0 0, 1 1 0)"]),
+        ("1 MultiPoint M", "MultiPoint M", False, ["MultiPoint M (0 0 0, 1 1 0)"]),
+        (
+            "1 MultiPoint ZM",
+            "MultiPoint ZM",
+            False,
+            ["MultiPoint ZM (0 0 0 0, 1 1 0 0)"],
+        ),
         (
             "1 MultiLineString Z",
             "MultiLineString Z",
@@ -3116,7 +3100,13 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             ["MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))"],
         ),
         (
-            "1 MultiLinePolygon Z",
+            "1 MultiLineString M",
+            "MultiLineString M",
+            False,
+            ["MultiLineString M ((0 0 0, 1 1 0), (2 2 2, 3 3 2))"],
+        ),
+        (
+            "1 MultiPolygon Z",
             "MultiPolygon Z",
             False,
             [
@@ -3138,15 +3128,45 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             ["LineString Z (0 0 0, 1 1 0)", "Point Z (0 0 0)"],
         ),
         (
+            "Point M + LineString M",
+            "Unknown",
+            False,
+            ["LineString M (0 0 0, 1 1 0)", "Point M (0 0 0)"],
+        ),
+        (
+            "Point ZM + LineString ZM",
+            "Unknown",
+            False,
+            ["LineString ZM (0 0 0 0, 1 1 0 0)", "Point ZM (0 0 0 0)"],
+        ),
+        (
             "Point Z + LineString",
             "Unknown",
             True,
             ["LineString (0 0, 1 1)", "Point Z (0 0 0)"],
         ),
+        (
+            "Point M + LineString",
+            "Unknown",
+            True,
+            ["LineString (0 0, 1 1)", "Point M (0 0 0)"],
+        ),
+        (
+            "Point M + LineString Z",
+            "Unknown",
+            True,
+            ["LineString Z (0 0 0, 1 1 1)", "Point M (0 0 0)"],
+        ),
+        (
+            "Point ZM + LineString M",
+            "Unknown",
+            True,
+            ["LineString M (0 0 0, 1 1 1)", "Point ZM (0 0 0 0)"],
+        ),
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_z_types_auto(
+def test_write_geometry_z_m_types_auto(
     tmp_path, ext, test_descr, exp_geometry_type, mixed_dimensions, wkt, use_arrow
 ):
     # Shapefile has some different behaviour than other file types
@@ -3156,17 +3176,22 @@ def test_write_geometry_z_types_auto(
         if __gdal_version__ < (3, 14):
             # For GDAL < 3.14, it always indicates single geometry types, even if layer
             # contains multi geometry types
-            if exp_geometry_type == "MultiLineString Z":
-                exp_geometry_type = "LineString Z"
-            elif exp_geometry_type == "MultiPolygon Z":
-                exp_geometry_type = "Polygon Z"
+            if exp_geometry_type.startswith(("MultiLineString", "MultiPolygon")):
+                exp_geometry_type = exp_geometry_type.replace("Multi", "")
         else:
             # For GDAL 3.14+, it always reads as multi geometry types, even if the layer
             # contains only single geometry types
-            if exp_geometry_type == "LineString Z":
-                exp_geometry_type = "MultiLineString Z"
-            elif exp_geometry_type == "Polygon Z":
-                exp_geometry_type = "MultiPolygon Z"
+            if exp_geometry_type.startswith(("LineString", "Polygon")):
+                exp_geometry_type = f"Multi{exp_geometry_type}"
+
+    # GeoJSON (RFC 7946) only supports 2D or 3D (XYZ) coordinates; GDAL drops the
+    # M dimension when writing
+    m_dim_dropped = ext in (".geojson", ".geojsonl") and exp_geometry_type.endswith("M")
+    if m_dim_dropped:
+        if exp_geometry_type.endswith(" ZM"):
+            exp_geometry_type = exp_geometry_type[: -len(" ZM")] + " Z"
+        elif exp_geometry_type.endswith(" M"):
+            exp_geometry_type = exp_geometry_type[: -len(" M")]
 
     column_data = {}
     column_data["test_descr"] = [test_descr] * len(wkt)
@@ -3196,6 +3221,15 @@ def test_write_geometry_z_types_auto(
     if ext == ".geojsonl" and HAS_PYPROJ:
         # some cases come back as 3D geographic CRS
         result_gdf = result_gdf.set_crs("EPSG:4326", allow_override=True)
+
+    if m_dim_dropped:
+        # the M dimension is lost when writing to GeoJSON
+        output_dimension = 3 if exp_geometry_type.endswith(" Z") else 2
+        gdf = gdf.set_geometry(
+            shapely.from_wkt(
+                shapely.to_wkt(gdf.geometry, output_dimension=output_dimension)
+            )
+        )
 
     assert_geodataframe_equal(gdf, result_gdf)
 
