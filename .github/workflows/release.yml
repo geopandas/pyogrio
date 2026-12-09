@@ -290,11 +290,7 @@ jobs:
             "macos-15-intel",
             "macos-latest",
           ]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
-        # setup-python only provides native Windows ARM64 interpreters for 3.11+.
-        exclude:
-          - os: "windows-11-arm"
-            python-version: "3.10"
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
         include:
           - os: "ubuntu-22.04"
             artifact: pyogrio-wheel-linux-manylinux2014_x86_64

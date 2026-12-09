@@ -4,7 +4,7 @@ requires = [
     "scikit-build-core",
     "cython>=3.1",
     "cython-cmake",
-    "versioneer[toml]>=0.28,<0.30",
+    "versioneer>=0.28,<0.30",
 ]
 build-backend = "scikit_build_core.build"
 
@@ -29,7 +29,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: GIS",
     "Programming Language :: Python :: Free Threading :: 2 - Beta",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["certifi", "numpy", "packaging"]
 
 [project.optional-dependencies]
