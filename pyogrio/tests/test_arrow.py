@@ -166,6 +166,35 @@ def test_read_arrow_raw(naturalearth_lowres):
     assert isinstance(table, pyarrow.Table)
 
 
+@pytest.mark.parametrize(
+    "naturalearth_lowres, expected_name",
+    [(".geojson", "wkb_geometry"), (".gpkg", "geom")],
+    indirect=["naturalearth_lowres"],
+)
+def test_read_arrow_geometry_name(naturalearth_lowres, expected_name):
+    meta, table = read_arrow(naturalearth_lowres)
+    assert meta["geometry_name"] == expected_name
+    assert expected_name in table.column_names
+
+
+def test_read_arrow_without_geometry_name(naturalearth_lowres):
+    meta, table = read_arrow(naturalearth_lowres, read_geometry=False)
+    assert meta["geometry_name"] == ""
+    assert "wkb_geometry" not in table.column_names
+
+
+def test_read_arrow_nonspatial_wkb_geometry_attribute(tmp_path):
+    path = tmp_path / "attributes.gpkg"
+    write(path, geometry=None, fields=["wkb_geometry"], field_data=[np.array(["text"])])
+
+    meta, table = read_arrow(path)
+    assert meta["geometry_name"] == ""
+    assert table["wkb_geometry"].to_pylist() == ["text"]
+    result = read_dataframe(path, use_arrow=True)
+    assert type(result) is pd.DataFrame
+    assert result["wkb_geometry"].tolist() == ["text"]
+
+
 def test_read_arrow_vsi(naturalearth_lowres_vsi):
     table = read_arrow(naturalearth_lowres_vsi[1])[1]
     assert len(table) == 177
