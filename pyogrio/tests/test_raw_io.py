@@ -498,6 +498,30 @@ def test_write_gpkg_multiple_layers(tmp_path, naturalearth_lowres):
     )
 
 
+@pytest.mark.parametrize("wkb_input_type", ["WKB", "EWKB"])
+def test_write_read_zm_wkb_types(tmp_path, wkb_input_type):
+    """Test if both ISO WKB and EWKB types are correctly written."""
+    # POINT ZM (0 0 0 0)
+    wkb = "01b90b00000000000000000000000000000000000000000000000000000000000000000000"
+    ewkb = "01010000c00000000000000000000000000000000000000000000000000000000000000000"
+
+    geom = wkb if wkb_input_type == "WKB" else ewkb
+    geometry = np.array([bytes.fromhex(geom)], dtype=object)
+    geometry_type = "Point ZM"
+    field_data = [np.array([1], dtype="int32")]
+    fields = ["col"]
+    meta = {"geometry_type": geometry_type, "crs": "EPSG:4326"}
+
+    filename = tmp_path / "test.gpkg"
+    write(filename, geometry, field_data, fields, driver="GPKG", **meta)
+
+    assert read_info(filename)["geometry_type"] == geometry_type
+
+    meta, _, result_geometry, _ = read(filename)
+    # GDAL always returns WKB for geometry, even if EWKB was written.
+    assert result_geometry[0] == bytes.fromhex(wkb)
+
+
 def test_write_geojson(tmp_path, naturalearth_lowres):
     meta, _, geometry, field_data = read(naturalearth_lowres)
 

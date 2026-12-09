@@ -31,10 +31,9 @@ jobs:
         env: ["latest"]
         include:
           # environment with lower versions of optional dependencies
-          - python: "3.11"
-            extra: >-
-              pandas=1.5
-              geopandas=0.12
+          - os: "ubuntu-latest"
+            python: "3.11"
+            env: "minimal-versions"
           # minimal environment without optional dependencies
           - os: "ubuntu-latest"
             python: "3.11"

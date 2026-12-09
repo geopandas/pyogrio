@@ -15,6 +15,7 @@ from pyogrio._compat import (
     PANDAS_GE_22,
     PANDAS_GE_30,
     PYARROW_GE_19,
+    SHAPELY_GE_21,
     __gdal_version__,
 )
 from pyogrio.errors import DataSourceError
@@ -656,6 +657,8 @@ def write_dataframe(
     import pandas as pd
     from geopandas.array import to_wkb
 
+    import shapely  # if geopandas is present, shapely is expected to be present
+
     if not isinstance(df, pd.DataFrame):
         raise ValueError("'df' must be a DataFrame or GeoDataFrame")
 
@@ -686,6 +689,7 @@ def write_dataframe(
     ):
         tmp_geometry_type = "Unknown"
         has_z = False
+        has_m = False
 
         # If there is data, infer layer geometry type + promote_to_multi
         if not df.empty:
@@ -696,10 +700,18 @@ def write_dataframe(
             has_z_arr = geometry[geometry_notna & (~geometry.is_empty)].has_z
             has_z = has_z_arr.any()
             all_z = has_z_arr.all()
+            if SHAPELY_GE_21:
+                has_m_arr = shapely.has_m(
+                    geometry[geometry_notna & (~geometry.is_empty)]
+                )
+                has_m = has_m_arr.any()
+                all_m = has_m_arr.all()
 
-            if driver in DRIVERS_NO_MIXED_DIMENSIONS and has_z and not all_z:
+            if driver in DRIVERS_NO_MIXED_DIMENSIONS and (
+                (has_z and not all_z) or (has_m and not all_m)
+            ):
                 raise DataSourceError(
-                    f"Mixed 2D and 3D coordinates are not supported by {driver}"
+                    f"Mixed 2D, 3D and/or 4D coordinates are not supported by {driver}"
                 )
 
             geometry_types = pd.Series(geometry_types_all.unique()).dropna().values
@@ -737,8 +749,14 @@ def write_dataframe(
 
         if geometry_type is None:
             geometry_type = tmp_geometry_type
-            if has_z and geometry_type != "Unknown":
-                geometry_type = f"{geometry_type} Z"
+            if geometry_type != "Unknown":
+                extra_dimensions = ""
+                if has_z:
+                    extra_dimensions = "Z"
+                if has_m:
+                    extra_dimensions = f"{extra_dimensions}M"
+                if extra_dimensions != "":
+                    geometry_type = f"{geometry_type} {extra_dimensions}"
 
     crs = None
     if geometry_column is not None and geometry.crs:
