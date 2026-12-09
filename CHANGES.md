@@ -2,6 +2,12 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
+### Bug fixes
+
+-   Arrow reads now report the name of an unnamed geometry field as
+    `wkb_geometry`, matching the Arrow column. An attribute with the same name
+    in a nonspatial layer is no longer interpreted as geometry (#204).
+
 ### Packaging
 
 -   The macOS and Linux wheels no longer export the symbols of the libraries

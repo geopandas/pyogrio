@@ -467,11 +467,11 @@ def read_dataframe(
             df = df.set_index(meta["fid_column"])
             df.index.names = ["fid"]
 
-        geometry_name = meta["geometry_name"] or "wkb_geometry"
+        geometry_name = meta["geometry_name"]
         if not fid_as_index and len(df.columns) == 0:
             # Index not asked, no geometry column and no attribute columns: return empty
             return pd.DataFrame()
-        elif geometry_name in df.columns:
+        elif geometry_name and geometry_name in df.columns:
             wkb_values = df.pop(geometry_name)
             if PANDAS_GE_15 and wkb_values.dtype != object:
                 if (
