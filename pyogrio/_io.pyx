@@ -1005,8 +1005,11 @@ cdef process_geometry(OGRFeatureH ogr_feature, int i, geom_view, uint8_t force_2
         try:
             ogr_geometry_type = OGR_G_GetGeometryType(ogr_geometry)
 
-            if force_2d and OGR_G_Is3D(ogr_geometry):
-                OGR_G_Set3D(ogr_geometry, 0)
+            if force_2d:
+                if OGR_G_Is3D(ogr_geometry):
+                    OGR_G_Set3D(ogr_geometry, 0)
+                if OGR_G_IsMeasured(ogr_geometry):
+                    OGR_G_SetMeasured(ogr_geometry, 0)
 
             # if non-linear (e.g., curve), force to linear type
             if OGR_GT_IsNonLinear(ogr_geometry_type):

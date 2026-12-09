@@ -275,17 +275,24 @@ def test_read_no_geometry_no_columns_no_fids(naturalearth_lowres, use_arrow):
         )
 
 
-def test_read_force_2d(tmp_path, use_arrow):
+@pytest.mark.parametrize(
+    "wkts",
+    [
+        ["POINT Z (0 0 0)", "POINT Z (1 1 0)"],
+        ["POINT M (0 0 0)", "POINT M (1 1 0)"],
+        ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"],
+    ],
+)
+def test_read_force_2d(tmp_path, wkts, use_arrow):
     filename = tmp_path / "test.gpkg"
 
-    # create a GPKG with 3D point values
-    expected = gp.GeoDataFrame(
-        geometry=[Point(0, 0, 0), Point(1, 1, 0)], crs="EPSG:4326"
-    )
-    write_dataframe(expected, filename)
+    # create a GPKG with 3D/4D point values
+    geoms = shapely.from_wkt(wkts)
+    test_df = gp.GeoDataFrame(geometry=geoms, crs="EPSG:4326")
+    write_dataframe(test_df, filename)
 
     df = read_dataframe(filename)
-    assert df.iloc[0].geometry.has_z
+    assert_geodataframe_equal(df, test_df)
 
     df = read_dataframe(
         filename,
@@ -293,7 +300,7 @@ def test_read_force_2d(tmp_path, use_arrow):
         max_features=1,
         use_arrow=use_arrow,
     )
-    assert not df.iloc[0].geometry.has_z
+    assert df.iloc[0].geometry.wkt.startswith("POINT (")
 
 
 def test_read_geojson_error(naturalearth_lowres_geojson, use_arrow):
@@ -1605,19 +1612,26 @@ def test_read_fids_arrow_warning_old_gdal(naturalearth_lowres_all_ext):
         assert len(df) == 1
 
 
-def test_read_fids_force_2d(tmp_path):
+@pytest.mark.parametrize(
+    "wkts",
+    [
+        ["POINT Z (0 0 0)", "POINT Z (1 1 0)"],
+        ["POINT M (0 0 0)", "POINT M (1 1 0)"],
+        ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"],
+    ],
+)
+def test_read_fids_force_2d(tmp_path, wkts, use_arrow):
     filename = tmp_path / "test.gpkg"
 
-    # create a GPKG with 3D point values
-    expected = gp.GeoDataFrame(
-        geometry=[Point(0, 0, 0), Point(1, 1, 0)], crs="EPSG:4326"
-    )
+    # create a GPKG with 3D/4D point values
+    geoms = shapely.from_wkt(wkts)
+    expected = gp.GeoDataFrame(geometry=geoms, crs="EPSG:4326")
     write_dataframe(expected, filename)
 
-    df = read_dataframe(filename, fids=[1])
+    df = read_dataframe(filename, fids=[1], use_arrow=use_arrow)
     assert_geodataframe_equal(df, expected.iloc[:1])
 
-    df = read_dataframe(filename, force_2d=True, fids=[1])
+    df = read_dataframe(filename, force_2d=True, fids=[1], use_arrow=use_arrow)
     assert np.array_equal(
         df.geometry.values, shapely.force_2d(expected.iloc[:1].geometry.values)
     )
@@ -2908,6 +2922,37 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
             "MultiPolygon Z",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "GeometryCollection Z"),
+        pytest.param("Point M (0 0 0)", "Point M", marks=requires_shapely_ge_21),
+        pytest.param(
+            "LineString M (0 0 0, 1 1 0)",
+            "LineString M",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "Polygon M ((0 0 0, 0 1 0, 1 1 0, 0 0 0))",
+            "Polygon M",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPoint M (0 0 0, 1 1 0)",
+            "MultiPoint M",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiLineString M ((0 0 0, 1 1 0), (2 2 2, 3 3 2))",
+            "MultiLineString M",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPolygon M (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
+            "MultiPolygon M",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "GeometryCollection M (Point M (0 0 0))",
+            "GeometryCollection M",
+            marks=requires_shapely_ge_21,
+        ),
         pytest.param("Point ZM (0 0 0 0)", "Point ZM", marks=requires_shapely_ge_21),
         pytest.param(
             "LineString ZM (0 0 0 0, 1 1 0 0)",
@@ -2942,7 +2987,7 @@ def test_write_read_vsimem(naturalearth_lowres_vsi, use_arrow):
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_types_z_zm(tmp_path, wkt, geom_type, use_arrow):
+def test_write_geometry_types_z_m(tmp_path, wkt, geom_type, use_arrow):
     filename = tmp_path / "test.fgb"
     gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
     write_dataframe(gdf, filename, use_arrow=use_arrow, geometry_type=geom_type)
@@ -2967,6 +3012,37 @@ def test_write_geometry_types_z_zm(tmp_path, wkt, geom_type, use_arrow):
             "2.5D MultiPolygon",
         ),
         ("GeometryCollection Z (Point Z (0 0 0))", "2.5D GeometryCollection"),
+        pytest.param("Point M (0 0 0)", "PointM", marks=requires_shapely_ge_21),
+        pytest.param(
+            "LineString M (0 0 0, 1 1 0)",
+            "Measured LineString",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "Polygon M ((0 0 0, 0 1 0, 1 1 0, 0 0 0))",
+            "Measured Polygon",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPoint M (0 0 0, 1 1 0)",
+            "Measured MultiPoint",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiLineString M ((0 0 0, 1 1 0), (2 2 2, 3 3 2))",
+            "Measured MultiLineString",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "MultiPolygon M (((0 0 0, 0 1 0, 1 1 0, 0 0 0)), ((1 1 1, 1 2 1, 2 2 1, 1 1 1)))",  # noqa: E501
+            "Measured MultiPolygon",
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
+            "GeometryCollection M (Point M (0 0 0))",
+            "Measured GeometryCollection",
+            marks=requires_shapely_ge_21,
+        ),
         pytest.param(
             "Point ZM (0 0 0 0)", "Measured 3D Point", marks=requires_shapely_ge_21
         ),
@@ -3003,7 +3079,7 @@ def test_write_geometry_types_z_zm(tmp_path, wkt, geom_type, use_arrow):
     ],
 )
 @pytest.mark.requires_arrow_write_api
-def test_write_geometry_types_z_zm_old(tmp_path, wkt, geom_type_old, use_arrow):
+def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
     """Test the old geometry type names for backwards compatibility."""
     filename = tmp_path / "test.fgb"
     gdf = gp.GeoDataFrame(geometry=from_wkt([wkt]), crs="EPSG:4326")
@@ -3073,7 +3149,7 @@ def test_write_geometry_types_z_zm_old(tmp_path, wkt, geom_type_old, use_arrow):
 def test_write_geometry_z_types_auto(
     tmp_path, ext, test_descr, exp_geometry_type, mixed_dimensions, wkt, use_arrow
 ):
-    # Shapefile has some different behaviour that other file types
+    # Shapefile has some different behaviour than other file types
     if ext == ".shp":
         if exp_geometry_type in ("GeometryCollection Z", "Unknown"):
             pytest.skip(f"ext {ext} doesn't support {exp_geometry_type}")

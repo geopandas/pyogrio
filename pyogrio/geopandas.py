@@ -750,12 +750,13 @@ def write_dataframe(
         if geometry_type is None:
             geometry_type = tmp_geometry_type
             if geometry_type != "Unknown":
-                if has_z and has_m:
-                    geometry_type = f"Measured 3D {geometry_type}"
-                elif has_z:
-                    geometry_type = f"{geometry_type} Z"
-                elif has_m:
-                    geometry_type = f"Measured {geometry_type}"
+                extra_dimensions = ""
+                if has_z:
+                    extra_dimensions = "Z"
+                if has_m:
+                    extra_dimensions = f"{extra_dimensions}M"
+                if extra_dimensions != "":
+                    geometry_type = f"{geometry_type} {extra_dimensions}"
 
     crs = None
     if geometry_column is not None and geometry.crs:
