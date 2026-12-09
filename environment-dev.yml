@@ -11,7 +11,12 @@ dependencies:
   - pyarrow
   - pyproj
   # Specific for dev
+  - pip
+  - cmake
+  - scikit-build-core
   - cython
+  - cython-cmake
+  - ninja
   - pre-commit
   - pytest
   - ruff==0.15.16
