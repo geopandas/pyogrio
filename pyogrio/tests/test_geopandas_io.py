@@ -3,7 +3,7 @@ import locale
 import os
 import re
 import warnings
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -52,6 +52,7 @@ from pyogrio.tests.conftest import (
     ALL_EXTS,
     DRIVERS,
     GDAL_HAS_PARQUET_DRIVER,
+    PROJ_WARNINGS,
     START_FID,
     requires_arrow_write_api,
     requires_gdal_geos,
@@ -86,9 +87,10 @@ try:
 except ImportError:
     pass
 
-
 pytest.importorskip("geopandas")
 
+if not HAS_PYPROJ:
+    pytestmark = PROJ_WARNINGS
 
 NE_KWARGS = dict()
 if __gdal_version__ >= (3, 14):
@@ -1038,11 +1040,14 @@ def test_write_read_datetime_tz_mixed_offsets(
         ],
     ],
 )
-@pytest.mark.requires_arrow_write_api
 @pytest.mark.skipif(
     not GDAL_GE_311,
     reason="before GDAL 3.11, datetimes weren't handled as well",
 )
+@pytest.mark.filterwarnings(
+    "ignore: Non-conformant content for record 1 in column dates"
+)
+@pytest.mark.requires_arrow_write_api
 def test_write_read_datetime_tz_offsets_None(tmp_path, dates, use_arrow):
     """Test writing a column with datetimes with and without time zone offsets."""
     df = gp.GeoDataFrame(
@@ -1258,7 +1263,6 @@ def test_write_read_datetime_utc(
         assert_geodataframe_equal(result, df)
 
 
-@pytest.mark.requires_arrow_write_api
 @pytest.mark.parametrize(
     "ext, use_arrow, expected_result",
     [
@@ -1272,6 +1276,8 @@ def test_write_read_datetime_utc(
         (".shp", True, "second_column_dropped"),
     ],
 )
+@pytest.mark.filterwarnings("ignore: Normalized/laundered field name")
+@pytest.mark.requires_arrow_write_api
 def test_write_read_column_names_casing(tmp_path, ext, use_arrow, expected_result):
     """Test writing and reading a file with column names that only differ in casing.
 
@@ -1342,7 +1348,7 @@ def test_read_fid_as_index(naturalearth_lowres_all_ext, use_arrow):
     )
     fids_expected = pd.Index([2, 3], name="fid")
     fids_expected += START_FID[naturalearth_lowres_all_ext.suffix]
-    assert_index_equal(df.index, fids_expected)
+    assert_index_equal(df.index, fids_expected, exact="equiv")
 
 
 def test_read_fid_as_index_only(naturalearth_lowres, use_arrow):
@@ -2763,10 +2769,12 @@ def test_write_dataframe_gdal_options_unknown(tmp_path, naturalearth_lowres, use
 def _get_gpkg_table_names(path):
     import sqlite3
 
-    con = sqlite3.connect(path)
-    cursor = con.cursor()
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-    result = cursor.fetchall()
+    # Use contextlib.closing to ensure the connection is closed because without
+    # it it only ensures the transaction is properly closed.
+    with contextlib.closing(sqlite3.connect(path)) as con:
+        cursor = con.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        result = cursor.fetchall()
     return [res[0] for res in result]
 
 
@@ -3127,8 +3135,8 @@ def test_write_read_null(tmp_path, use_arrow):
         [Path("test1"), Path("test2"), None],
         [date(2020, 1, 1), date(2021, 2, 2), None],
         [
-            datetime(2020, 1, 1, 5, tzinfo=timezone.utc),
-            datetime(2021, 2, 2, 6, tzinfo=timezone.utc),
+            datetime(2020, 1, 1, 5, tzinfo=UTC),
+            datetime(2021, 2, 2, 6, tzinfo=UTC),
             None,
         ],
         [b"foo", b"bar", None],
@@ -3350,8 +3358,9 @@ def test_write_geometry_z_types_auto(
     assert info["geometry_type"] == exp_geometry_type
 
     result_gdf = read_dataframe(filename)
-    if ext == ".geojsonl":
-        result_gdf.crs = "EPSG:4326"
+    if ext == ".geojsonl" and HAS_PYPROJ:
+        # some cases come back as 3D geographic CRS
+        result_gdf = result_gdf.set_crs("EPSG:4326", allow_override=True)
 
     assert_geodataframe_equal(gdf, result_gdf)
 
