@@ -22,6 +22,7 @@ from pyogrio._compat import GDAL_GE_37, GDAL_GE_313, HAS_PYARROW, HAS_SHAPELY
 from pyogrio.errors import DataLayerError, DataSourceError, FeatureError
 from pyogrio.raw import open_arrow, read, write
 from pyogrio.tests.conftest import (
+    ALL_EXTS,
     DRIVER_EXT,
     DRIVERS,
     GDAL_HAS_PARQUET_DRIVER,
@@ -453,7 +454,7 @@ def test_read_return_only_fids(naturalearth_lowres):
 
 
 @pytest.mark.parametrize("encoding", [None, "ISO-8859-1"])
-def test_write_shp(tmp_path, naturalearth_lowres, encoding):
+def test_write_shp_encoding(tmp_path, naturalearth_lowres, encoding):
     meta, _, geometry, field_data = read(naturalearth_lowres)
 
     filename = tmp_path / "test.shp"
@@ -471,7 +472,7 @@ def test_write_shp(tmp_path, naturalearth_lowres, encoding):
         assert result_encoding == expected_encoding
 
 
-@pytest.mark.parametrize("ext", [".gpkg", ".fgb"])
+@pytest.mark.parametrize("ext", ALL_EXTS)
 def test_write(tmp_path, naturalearth_lowres, ext):
     meta, _, geometry, field_data = read(naturalearth_lowres)
     meta.update({"geometry_type": "MultiPolygon"})
@@ -480,6 +481,7 @@ def test_write(tmp_path, naturalearth_lowres, ext):
     write(filename, geometry, field_data, **meta)
 
     assert filename.exists()
+    assert read_info(filename)["features"] == 177
 
 
 @pytest.mark.parametrize("ext", [".gpkg", ".gdb"])
