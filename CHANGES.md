@@ -4,7 +4,7 @@
 
 ### Bug fixes
 
--   Fix writing (replacing) to existing file does not work for Parquet driver (#).
+-   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
 
 ### Packaging
 
