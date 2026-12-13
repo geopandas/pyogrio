@@ -51,6 +51,7 @@ GDAL_GE_310 = __gdal_version__ >= (3, 10, 0)
 GDAL_GE_311 = __gdal_version__ >= (3, 11, 0)
 GDAL_GE_312 = __gdal_version__ >= (3, 12, 0)
 GDAL_GE_313 = __gdal_version__ >= (3, 13, 0)
+GDAL_GE_3134 = __gdal_version__ >= (3, 13, 4)
 GDAL_GE_314 = __gdal_version__ >= (3, 14, 0)
 
 HAS_GDAL_GEOS = __gdal_geos_version__ is not None

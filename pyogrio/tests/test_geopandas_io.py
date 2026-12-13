@@ -25,7 +25,9 @@ from pyogrio._compat import (
     GDAL_GE_310,
     GDAL_GE_311,
     GDAL_GE_312,
+    GDAL_GE_313,
     GDAL_GE_314,
+    GDAL_GE_3134,
     HAS_ARROW_WRITE_API,
     HAS_PYARROW,
     HAS_PYPROJ,
@@ -2066,7 +2068,7 @@ def test_write_dataframe(tmp_path, naturalearth_lowres, ext, use_arrow):
     )
 
 
-@pytest.mark.parametrize("ext", ALL_EXTS + [".gml", ".parquet"])
+@pytest.mark.parametrize("ext", ALL_EXTS + [".gml", ".parquet", ".arrow"])
 @pytest.mark.requires_arrow_write_api
 @pytest.mark.filterwarnings(
     "ignore:Value of field 'str_over' has 10 characters, whereas "
@@ -2173,7 +2175,7 @@ def test_write_dataframe_column_widths(tmp_path, ext, use_arrow):
         expected_datetime_type = "OFTString"
         if not use_arrow and not GDAL_GE_311:
             expected_datetime_type = "OFTDate"
-    elif ext == ".parquet":
+    elif ext in (".parquet", ".arrow"):
         expected_gdf["flt_w14p4"] = expected_gdf["flt_w14p4"].round(4)
 
         if use_arrow:
@@ -2186,13 +2188,16 @@ def test_write_dataframe_column_widths(tmp_path, ext, use_arrow):
             del column_widths["int_over"]
             expected_widths["int_over"] = 0
             expected_precisions["int_over"] = 0
-            expected_widths["int64_col"] = 0
 
             expected_widths["datetime"] = 0
-            expected_datetime_type = "OFTString"
-            for field in [f for f in expected_widths if f.startswith("str_")]:
-                expected_widths[field] = 0
-                expected_precisions[field] = 0
+            expected_datetime_type = "OFTDateTime" if GDAL_GE_313 else "OFTString"
+
+            if not GDAL_GE_3134:
+                # Due to a bug in GDAL < 3.13.4, int and string widths were not retained
+                expected_widths["int64_col"] = 0
+                for field in [f for f in expected_widths if f.startswith("str_")]:
+                    expected_widths[field] = 0
+                    expected_precisions[field] = 0
 
             expected_gdf["flt_w14p0"] = expected_gdf["flt_w14p0"].round(0)
         else:
@@ -2241,7 +2246,12 @@ def test_write_dataframe_column_widths(tmp_path, ext, use_arrow):
                 expected_precisions[field] = 0
                 column_widths.pop(field, None)
 
-    if use_arrow and not GDAL_GE_311 and ext not in (".geojson", ".geojsonl"):
+    if (
+        use_arrow
+        and not GDAL_GE_311
+        and ext not in (".geojson", ".geojsonl", ".parquet", ".arrow")
+    ):
+        # For older GDAL versions with arrow, datetime type is often stored as string.
         expected_datetime_type = "OFTString"
 
     # Test
