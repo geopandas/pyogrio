@@ -2097,10 +2097,8 @@ def test_write_dataframe_column_widths(tmp_path, ext, use_arrow):
       float precisions (in GDAL 3.13), so float width/precision cannot be set.
     - GeoJSON and GeoJSONL: don't store nor enforce widths or precisions.
     """
-    if ext == ".parquet" and not GDAL_HAS_PARQUET_DRIVER:
-        pytest.skip(
-            "Skipping test for parquet as the GDAL Parquet driver is not available"
-        )
+    if ext in (".parquet", ".arrow") and not GDAL_HAS_PARQUET_DRIVER:
+        pytest.skip(f"Skipping test for {ext} as the GDAL driver is not available")
 
     input_gdf = gp.GeoDataFrame(
         {
