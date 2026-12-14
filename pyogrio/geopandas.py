@@ -694,11 +694,6 @@ def write_dataframe(
         use_arrow = bool(int(os.environ.get("PYOGRIO_USE_ARROW", "0")))
     path, driver = _get_write_path_driver(path, driver, append=append)
 
-    # Columns widths/precisions don't have any effect for these drivers, but if present
-    # lead to some errors in some cases, so just set them to None for these drivers.
-    if driver in ("GeoJSON", "GeoJSONSeq"):
-        column_widths = None
-
     geometry_columns = df.columns[df.dtypes == "geometry"]
     if len(geometry_columns) > 1:
         raise ValueError(
@@ -1195,4 +1190,4 @@ def _apply_width_to_column(table, column: str, width: int | tuple[int, int]):
         # Arrow strings don't support a maximum length
         pass
 
-    return table
+    return table, True

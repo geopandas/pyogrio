@@ -423,6 +423,7 @@ cdef extern from "ogr_api.h":
     int             OGRGetNonLinearGeometriesEnabledFlag()
 
     const char*     OLCStringsAsUTF8
+    const char*     OLCAlterFieldDefn
     const char*     OLCRandomRead
     const char*     OLCFastSetNextByIndex
     const char*     OLCFastSpatialFilter

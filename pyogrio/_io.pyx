@@ -3587,8 +3587,16 @@ cdef create_fields_from_arrow_schema(
                 f"{gdal_msg}."
             )
 
-        # GDAL 3.13 doesn't interpret the "GDAL:OGR:precision" metadata yet,
-        # so we need to manually set the precision for the field if it is specified.
+        # Interpreting the "GDAL:OGR:precision" metadata was only added in GDAL 3.14,
+        # so for older versions set the precision manually if specified.
+        IF CTE_GDAL_VERSION >= (3, 14, 0):
+            continue
+
+        # If the driver of the layer does not support altering field definitions,
+        # width and precision cannot be set manually, so skip this field.
+        if not OGR_L_TestCapability(destLayer, OLCAlterFieldDefn):
+            continue
+
         field_metadata = get_arrow_schema_metadata(child)
         width = field_metadata.get(b"GDAL:OGR:width")
         precision = field_metadata.get(b"GDAL:OGR:precision")
