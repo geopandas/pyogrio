@@ -800,6 +800,29 @@ def test_gdal_skip_unknown_driver_warning_suppressible():
     assert "nonexistent_driver_xyz" in result.stderr
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="plugin file naming differs on Windows"
+)
+def test_gdal_plugin_load_failure_not_silenced(tmp_path):
+    # GH690: the handler used while registering drivers must not hide failures.
+    # GDALAllRegister() returns nothing, so a plugin that cannot be loaded is
+    # only reported through the error handler; it should still reach stderr.
+    ext = "dylib" if sys.platform == "darwin" else "so"
+    plugin = tmp_path / f"gdal_broken.{ext}"
+    plugin.write_text("not a shared library")
+    env = {**os.environ, "GDAL_DRIVER_PATH": str(tmp_path)}
+
+    result = subprocess.run(
+        [sys.executable, "-W", "ignore", "-c", "import pyogrio"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "gdal_broken" in result.stderr
+
+
 def test_vsimem_listtree_rmtree_unlink(naturalearth_lowres):
     """Test all basic functionalities of file handling in /vsimem/."""
     # Prepare test data in /vsimem

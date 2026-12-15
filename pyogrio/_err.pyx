@@ -306,6 +306,37 @@ def _register_error_handler():
     CPLPushErrorHandler(<CPLErrorHandler>error_handler)
 
 
+cdef void registration_error_handler(
+    CPLErr err_class, int err_no, const char* err_msg
+) noexcept nogil:
+    """CPL error handler used only while GDAL drivers are being registered.
+
+    Warnings are converted to Python warnings, so that e.g. the warning
+    emitted when GDAL_SKIP names an unknown driver can be caught or filtered.
+
+    Unlike ``error_handler``, failures are not discarded: GDALAllRegister()
+    returns nothing, so there is no error code that would later be turned into
+    a Python exception. A failure here (e.g. a driver plugin that cannot be
+    loaded) is passed to the default GDAL handler so it remains visible.
+
+    """
+    if err_class == CE_Warning:
+        with gil:
+            warnings.warn(clean_error_message(err_msg), RuntimeWarning)
+        return
+
+    CPLDefaultErrorHandler(err_class, err_no, err_msg)
+
+
+def _register_drivers_with_error_handler(register_drivers):
+    """Call ``register_drivers`` with ``registration_error_handler`` active."""
+    CPLPushErrorHandler(<CPLErrorHandler>registration_error_handler)
+    try:
+        register_drivers()
+    finally:
+        CPLPopErrorHandler()
+
+
 cdef class ErrorHandler:
 
     def __init__(self, error_stack=None):
