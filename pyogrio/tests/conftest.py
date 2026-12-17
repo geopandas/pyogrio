@@ -373,6 +373,7 @@ def many_data_types_geojson_file(tmp_path):
                     "date_col": "2020-01-01",
                     "time_col": "12:00:00",
                     "datetime_col": "2020-01-01T12:00:00",
+                    "dict_col": {"key": "value"},
                     "list_int_col": [1, 2, 3],
                     "list_str_col": ["a", "b", "c"],
                     "list_mixed_col": [1, "a", null, true]
