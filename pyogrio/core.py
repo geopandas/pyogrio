@@ -11,7 +11,10 @@ from pyogrio.util import (
 )
 
 with GDALEnv():
-    from pyogrio._err import _register_error_handler
+    from pyogrio._err import (
+        _register_drivers_with_error_handler,
+        _register_error_handler,
+    )
     from pyogrio._io import ogr_list_layers, ogr_read_bounds, ogr_read_info
     from pyogrio._ogr import (
         _get_drivers_for_path,
@@ -37,7 +40,11 @@ with GDALEnv():
 
     _init_gdal_data()
     _init_proj_data()
-    _register_drivers()
+    # GDALAllRegister() (called by _register_drivers) can itself emit warnings,
+    # e.g. when GDAL_SKIP names an unknown driver. Route those through Python's
+    # warnings system, while still printing failures such as a plugin that
+    # cannot be loaded. See #690.
+    _register_drivers_with_error_handler(_register_drivers)
     _register_error_handler()
 
     __gdal_version__ = get_gdal_version()
