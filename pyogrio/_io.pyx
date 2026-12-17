@@ -4,6 +4,7 @@
 
 import contextlib
 import datetime
+import json
 import locale
 import logging
 import os
@@ -2614,29 +2615,30 @@ cdef void * create_crs(str crs) except NULL:
     return ogr_crs
 
 
-cdef infer_field_types(list dtypes):
-    """Infer OGR field types from numpy dtypes.
+cdef infer_field_types(list field_data):
+    """Infer OGR field types from the field data.
 
     Parameters
     ----------
-    dtypes : list
-        List of numpy dtypes for which to infer OGR field types.
+    field_data : list
+        List of ndarrays with the values of each field, for which to infer
+        OGR field types.
 
     Returns
     -------
     ndarray (n, 4)
         Array with inferred OGR field types, subtypes, width, and precision
-        for each dtype.
+        for each field.
 
     """
     cdef int field_type = 0
     cdef int field_subtype = 0
 
-    field_types = np.zeros(shape=(len(dtypes), 4), dtype=int)
+    field_types = np.zeros(shape=(len(field_data), 4), dtype=int)
     field_types_view = field_types[:]
 
-    for i in range(len(dtypes)):
-        dtype = dtypes[i]
+    for i in range(len(field_data)):
+        dtype = field_data[i].dtype
 
         if dtype.name in DTYPE_OGR_FIELD_TYPES:
             field_type, field_subtype = DTYPE_OGR_FIELD_TYPES[dtype.name]
@@ -2653,6 +2655,24 @@ cdef infer_field_types(list dtypes):
             # TODO: better implementation of this
             # width = values.astype(np.str_).dtype.itemsize // 4
             # DO WE NEED WIDTH HERE?
+
+            # Object columns where all non-null values are dicts are JSON
+            # columns: mark them with the OFSTJSON subtype so they are written
+            # as JSON strings and read back as dicts.
+            has_dict = False
+            only_dicts = True
+            for value in field_data[i]:
+                if isinstance(value, dict):
+                    has_dict = True
+                elif value is not None and not (
+                    isinstance(value, float) and isnan(value)
+                ) and type(value).__name__ != "NAType":
+                    # pd.NA (from e.g. ArrowDtype columns) without
+                    # importing pandas
+                    only_dicts = False
+                    break
+            if has_dict and only_dicts:
+                field_types_view[i, 1] = OFSTJSON
 
         elif dtype.type is np.str_ or dtype.type is np.bytes_:
             field_types_view[i, 0] = OFTString
@@ -3011,7 +3031,7 @@ def ogr_write(
         # Create the fields
         field_types = None
         if num_fields > 0:
-            field_types = infer_field_types([field.dtype for field in field_data])
+            field_types = infer_field_types(field_data)
 
         if layer_created:
             for i in range(num_fields):
@@ -3142,7 +3162,11 @@ def ogr_write(
                         OGR_F_SetFieldNull(ogr_feature, field_index)
 
                     else:
-                        if not isinstance(field_value, str):
+                        if isinstance(field_value, dict):
+                            # JSON column (marked with OFSTJSON subtype by
+                            # infer_field_types): serialize to a JSON string
+                            field_value = json.dumps(field_value)
+                        elif not isinstance(field_value, str):
                             field_value = str(field_value)
 
                         try:
