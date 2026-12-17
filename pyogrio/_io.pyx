@@ -2728,6 +2728,8 @@ cdef create_ogr_dataset_layer(
     cdef OGRSpatialReferenceH ogr_crs = NULL
     cdef OGRwkbGeometryType geometry_code
     cdef int layer_idx = -1
+    cdef void *ogr_driver = NULL
+    cdef const char *multiple_layers_c = NULL
 
     path_b = path.encode("UTF-8")
     path_c = path_b
@@ -2749,14 +2751,17 @@ cdef create_ogr_dataset_layer(
         if not layer:
             layer = os.path.splitext(os.path.split(path)[1])[0]
 
-    # if shapefile, GeoJSON, or FlatGeobuf, always delete first
-    # for other types, check if we can create layers
-    # GPKG might be the only multi-layer writeable type.  TODO: check this
-    if (
-        driver in ("ESRI Shapefile", "GeoJSON", "GeoJSONSeq", "FlatGeobuf")
-        and path_exists
-    ):
-        if not append:
+    # For drivers that don't support multiple vector layers (e.g. Parquet,
+    # shapefile, GeoJSON, FlatGeobuf), always delete the existing file first
+    # when not appending, since CreateLayer() is not supported on an existing
+    # dataset for those drivers.
+    if path_exists and not append:
+        ogr_driver = GDALGetDriverByName(driver_c)
+        if ogr_driver != NULL:
+            multiple_layers_c = GDALGetMetadataItem(
+                ogr_driver, "DCAP_MULTIPLE_VECTOR_LAYERS", NULL
+            )
+        if multiple_layers_c == NULL or multiple_layers_c != b"YES":
             os.unlink(path)
             path_exists = False
 

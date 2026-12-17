@@ -22,8 +22,10 @@ from pyogrio._compat import GDAL_GE_37, GDAL_GE_313, HAS_PYARROW, HAS_SHAPELY
 from pyogrio.errors import DataLayerError, DataSourceError, FeatureError
 from pyogrio.raw import open_arrow, read, write
 from pyogrio.tests.conftest import (
+    ALL_EXTS,
     DRIVER_EXT,
     DRIVERS,
+    GDAL_HAS_PARQUET_DRIVER,
     prepare_testfile,
     requires_pyarrow_api,
     requires_shapely,
@@ -452,7 +454,7 @@ def test_read_return_only_fids(naturalearth_lowres):
 
 
 @pytest.mark.parametrize("encoding", [None, "ISO-8859-1"])
-def test_write_shp(tmp_path, naturalearth_lowres, encoding):
+def test_write_shp_encoding(tmp_path, naturalearth_lowres, encoding):
     meta, _, geometry, field_data = read(naturalearth_lowres)
 
     filename = tmp_path / "test.shp"
@@ -470,32 +472,66 @@ def test_write_shp(tmp_path, naturalearth_lowres, encoding):
         assert result_encoding == expected_encoding
 
 
-def test_write_gpkg(tmp_path, naturalearth_lowres):
+@pytest.mark.parametrize("ext", ALL_EXTS)
+def test_write(tmp_path, naturalearth_lowres, ext):
     meta, _, geometry, field_data = read(naturalearth_lowres)
     meta.update({"geometry_type": "MultiPolygon"})
 
-    filename = tmp_path / "test.gpkg"
-    write(filename, geometry, field_data, driver="GPKG", **meta)
+    filename = tmp_path / f"test{ext}"
+    write(filename, geometry, field_data, **meta)
 
     assert filename.exists()
+    assert read_info(filename)["features"] == 177
 
 
-def test_write_gpkg_multiple_layers(tmp_path, naturalearth_lowres):
+@pytest.mark.parametrize("ext", [".gpkg", ".gdb"])
+def test_write_multiple_layers(tmp_path, naturalearth_lowres, ext):
+    """Test writing multiple layers to a file.
+
+    Note: many drivers don't support multiple layers.
+    """
     meta, _, geometry, field_data = read(naturalearth_lowres)
     meta["geometry_type"] = "MultiPolygon"
 
-    filename = tmp_path / "test.gpkg"
-    write(filename, geometry, field_data, driver="GPKG", layer="first", **meta)
+    filename = tmp_path / f"test{ext}"
+    if ext == ".gdb":
+        meta["driver"] = "OpenFileGDB"
+    write(filename, geometry, field_data, layer="first", **meta)
 
     assert filename.exists()
-
     assert np.array_equal(list_layers(filename), [["first", "MultiPolygon"]])
 
-    write(filename, geometry, field_data, driver="GPKG", layer="second", **meta)
+    write(filename, geometry, field_data, layer="second", **meta)
 
     assert np.array_equal(
         list_layers(filename), [["first", "MultiPolygon"], ["second", "MultiPolygon"]]
     )
+
+
+@pytest.mark.parametrize("ext", [".gpkg", ".gdb"])
+def test_write_multiple_layers_overwrite_layer(tmp_path, naturalearth_lowres, ext):
+    """Test overwriting one layer in a multi-layer file."""
+    meta, _, geometry, field_data = read(naturalearth_lowres)
+    meta["geometry_type"] = "MultiPolygon"
+    if ext == ".gdb":
+        meta["driver"] = "OpenFileGDB"
+
+    filename = tmp_path / f"test{ext}"
+    write(filename, geometry, field_data, layer="first", **meta)
+    write(filename, geometry, field_data, layer="second", **meta)
+
+    assert np.array_equal(
+        list_layers(filename), [["first", "MultiPolygon"], ["second", "MultiPolygon"]]
+    )
+
+    # overwrite the "first" layer with fewer records
+    write(filename, geometry[:10], [f[:10] for f in field_data], layer="first", **meta)
+
+    # both layers should still exist, with "first" replaced
+    layers = dict(list_layers(filename))
+    assert layers == {"first": "MultiPolygon", "second": "MultiPolygon"}
+    assert read_info(filename, layer="first")["features"] == 10
+    assert read_info(filename, layer="second")["features"] == 177
 
 
 def test_write_geojson(tmp_path, naturalearth_lowres):
@@ -740,6 +776,38 @@ def test_write_append_unsupported(tmp_path, naturalearth_lowres, driver, ext):
 
     with pytest.raises(DataSourceError):
         write(filename, geometry, field_data, driver=driver, append=True, **meta)
+
+
+@pytest.mark.parametrize("ext", [*DRIVERS, ".parquet", ".gdb"])
+def test_write_overwrite_existing_layer(tmp_path, naturalearth_lowres, ext):
+    """Writing to an existing layer should replace it if append=False.
+
+    For file types that don't support multiple layers, this means the file is
+    deleted and recreated, for file types that support multiple layers
+    the layer is deleted and recreated.
+    """
+    if ext == ".gpkg.zip":
+        pytest.skip("Write to an existing .gpkg.zip is not supported")
+    if ext == ".parquet" and not GDAL_HAS_PARQUET_DRIVER:
+        pytest.skip("Parquet driver is not available")
+
+    meta, _, geometry, field_data = read(naturalearth_lowres)
+
+    # Set output layer to MultiPolygon to avoid mixed type issues
+    meta["geometry_type"] = "MultiPolygon"
+    if ext == ".gdb":
+        meta["driver"] = "OpenFileGDB"
+
+    filename = tmp_path / f"test{ext}"
+    write(filename, geometry, field_data, append=False, **meta)
+
+    assert filename.exists()
+    assert read_info(filename)["features"] == 177
+
+    # write fewer records to the same file; should replace, not append
+    write(filename, geometry[:10], [f[:10] for f in field_data], **meta)
+
+    assert read_info(filename)["features"] == 10
 
 
 @pytest.mark.parametrize(

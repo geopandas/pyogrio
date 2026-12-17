@@ -2,6 +2,10 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
+### Bug fixes
+
+-   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
+
 ### Packaging
 
 -   Minimum required Python version is now 3.11 (#655).
