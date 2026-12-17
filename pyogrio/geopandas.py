@@ -788,12 +788,25 @@ def write_dataframe(
             df = pd.DataFrame(df, copy=False)
             df[geometry_column] = geometry
 
-        # Arrow doesn't support datetime columns with mixed time zones, and GDAL only
-        # supports time zone offsets. Hence, to avoid data loss, convert columns that
-        # can contain datetime values with different offsets to strings.
-        # Also pass a list of these columns on to GDAL so it can still treat them as
-        # datetime columns when writing the dataset.
+        # Inspect the columns to determine which ones need special handling:
+        # - Arrow doesn't support datetime columns with mixed time zones, and GDAL
+        #   only supports time zone offsets. Hence, to avoid data loss, convert columns
+        #   that can contain datetime values with different offsets to strings and mark
+        #   them as datetime columns for GDAL to preserve the type information.
+        # - For drivers that don't support nested types natively, GDAL flattens arrow
+        #   struct columns (e.g. columns with dict values) into separate columns with
+        #   a dot-separated name (e.g. "dict_col.key"). For those drivers, serialize
+        #   struct columns to a JSON string and mark them as JSON subtype.
+        # - Columns that cannot be treated by from_pandas are saved as strings.
+        drivers_with_native_struct_support = {"Parquet", "Arrow"}
+        flatten_struct_cols = driver not in drivers_with_native_struct_support
+
+        def dict_to_json(value):
+            # pd.isna on a dict returns False, so dict values are serialized
+            return None if pd.isna(value) else json.dumps(value)
+
         datetime_cols = []
+        json_cols = []
         for name, dtype in df.dtypes.items():
             if geometry_column is not None and name == geometry_column:
                 continue
@@ -809,12 +822,35 @@ def write_dataframe(
                     df[name] = df[name].astype("string")
                     datetime_cols.append(name)
                 else:
-                    # Check if pyarrow can handle the data in the column. If not,
-                    # convert it to string and save it like that.
+                    # Determine the data type of the column that will be used by pyarrow
                     try:
-                        _ = pa.Schema.from_pandas(df[[name]])
+                        schema = pa.Schema.from_pandas(df[[name]])
                     except pa.ArrowInvalid:
+                        # Column cannot be represented by interpreted by from_pandas, so
+                        # convert it to string and save the column like that.
                         df[name] = df[name].astype("string")
+                    except pa.ArrowTypeError:
+                        # e.g. dict values with non-string keys cannot be an arrow
+                        # struct, but can still be serialized to JSON.
+                        non_null = df[name].dropna()
+                        if (
+                            flatten_struct_cols
+                            and len(non_null) > 0
+                            and non_null.map(
+                                lambda value: isinstance(value, dict)
+                            ).all()
+                        ):
+                            df[name] = df[name].map(dict_to_json)
+                            json_cols.append(name)
+                        else:
+                            df[name] = df[name].astype("string")
+                    else:
+                        if flatten_struct_cols and pa.types.is_struct(
+                            schema.field(0).type
+                        ):
+                            # Arrow struct: serialize to JSON strings.
+                            df[name] = df[name].map(dict_to_json)
+                            json_cols.append(name)
 
             elif isinstance(dtype, pd.DatetimeTZDtype) and str(dtype.tz) != "UTC":
                 # A pd.datetime64 column with a time zone different than UTC can contain
@@ -822,15 +858,22 @@ def write_dataframe(
                 df[name] = df[name].astype("string")
                 datetime_cols.append(name)
 
+            elif (
+                flatten_struct_cols
+                and isinstance(dtype, pd.ArrowDtype)
+                and pa.types.is_struct(dtype.pyarrow_dtype)
+            ):
+                # Arrow-backed struct: serialize to JSON strings.
+                df[name] = df[name].map(dict_to_json)
+                json_cols.append(name)
+
         table = pa.Table.from_pandas(df, preserve_index=False)
 
-        # Add metadata to datetime columns so GDAL knows they are datetimes.
-        table = _add_column_metadata(
-            table,
-            column_metadata={
-                col: {"GDAL:OGR:type": "DateTime"} for col in datetime_cols
-            },
-        )
+        # Add metadata to the table so GDAL knows how to treat these columns.
+        column_metadata = {col: {"GDAL:OGR:type": "DateTime"} for col in datetime_cols}
+        for col in json_cols:
+            column_metadata[col] = {"GDAL:OGR:subtype": "JSON"}
+        table = _add_column_metadata(table, column_metadata=column_metadata)
 
         # The arrow null type is not supported by GDAL
         for field_index, field in enumerate(table.schema):

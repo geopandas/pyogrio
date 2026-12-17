@@ -22,6 +22,7 @@ from pyogrio import (
 )
 from pyogrio._compat import (
     GDAL_GE_37,
+    GDAL_GE_310,
     GDAL_GE_311,
     GDAL_GE_312,
     GDAL_GE_314,
@@ -626,6 +627,10 @@ def test_roundtrip_many_data_types_geojson_file(
         assert is_datetime64_dtype(df["datetime_col"].dtype)
         assert df["datetime_col"].to_list() == [pd.Timestamp("2020-01-01T12:00:00")]
 
+        assert "dict_col" in df.columns
+        assert is_object_dtype(df["dict_col"].dtype)
+        assert df["dict_col"].to_list() == [{"key": "value"}]
+
         assert "list_int_col" in df.columns
         if not after_write or use_arrow:
             assert is_object_dtype(df["list_int_col"].dtype)
@@ -662,6 +667,92 @@ def test_roundtrip_many_data_types_geojson_file(
     # Validate data written
     read_back_gdf = read_dataframe(tmp_file, use_arrow=use_arrow)
     validate_result(read_back_gdf, use_arrow, after_write=True)
+
+
+@pytest.mark.requires_arrow_write_api
+@pytest.mark.parametrize("ext", [".geojson", ".gpkg", ".parquet"])
+@pytest.mark.parametrize(
+    "dict_values, expected_values, as_arrow_struct",
+    [
+        ([{"key": "value"}], None, False),
+        ([{"a": None, "b": True, "c": 1.5, "d": [1, 2]}], None, False),
+        (
+            [{"key": "value"}, {"a": None, "b": True, "c": 1.5, "d": [1, 2]}, None],
+            None,
+            False,
+        ),
+        # non-string dict keys are stringified by JSON
+        ([{1: "value", 2: 3}, None], [{"1": "value", "2": 3}, None], False),
+        # arrow-backed struct column, incl. a null value
+        ([{"key": "value"}, None], None, True),
+    ],
+)
+def test_roundtrip_dict_col(
+    tmp_path, ext, use_arrow, dict_values, expected_values, as_arrow_struct
+):
+    """Test roundtripping dict values in a column.
+
+    GDAL flattens arrow struct columns into separate columns for drivers without
+    native nested type support, so dict columns are serialized to JSON strings.
+    Relevant issue: https://github.com/geopandas/pyogrio/issues/740
+    """
+    if ext == ".parquet" and not GDAL_HAS_PARQUET_DRIVER:
+        pytest.skip("Parquet driver is not available")
+    if not use_arrow:
+        pytest.skip(
+            "When use_arrow=False, dict values are written as their string "
+            "representation and not roundtripped as dicts."
+        )
+    if ext == ".parquet" and expected_values is not None:
+        pytest.skip("Non-string dict keys are not supported for native struct columns.")
+    pytest.importorskip("pyarrow")
+    import pyarrow as pa
+
+    if as_arrow_struct:
+        dict_col = pd.Series(
+            dict_values, dtype=pd.ArrowDtype(pa.struct([("key", pa.string())]))
+        )
+    else:
+        dict_col = pd.Series(dict_values, dtype=object)
+
+    gdf = gp.GeoDataFrame(
+        {"dict_col": dict_col, "n": list(range(1, len(dict_values) + 1))},
+        geometry=[Point(i, i) for i in range(len(dict_values))],
+        crs="EPSG:4326",
+    )
+
+    tmp_file = tmp_path / f"dict_col{ext}"
+    write_dataframe(gdf, tmp_file, use_arrow=use_arrow)
+
+    result = read_dataframe(tmp_file, use_arrow=use_arrow)
+    assert "dict_col" in result.columns
+    assert is_object_dtype(result["dict_col"].dtype)
+
+    expected = dict_values if expected_values is None else expected_values
+    if ext == ".parquet":
+        # Parquet stores the column as a native struct: the struct schema is the
+        # union of the keys of all rows, so missing keys come back as None, and
+        # list values come back as numpy arrays.
+        all_keys = {key for value in dict_values if value for key in value}
+        expected = [
+            None if value is None else {key: value.get(key) for key in all_keys}
+            for value in expected
+        ]
+        result_values = [
+            None
+            if value is None
+            else {
+                key: list(val) if isinstance(val, np.ndarray) else val
+                for key, val in value.items()
+            }
+            for value in result["dict_col"].to_list()
+        ]
+    else:
+        result_values = result["dict_col"].to_list()
+    if not GDAL_GE_310:
+        # Older GDAL versions return null dict values as nan instead of None
+        result_values = [None if pd.isna(value) else value for value in result_values]
+    assert result_values == expected
 
 
 @pytest.mark.filterwarnings(
