@@ -512,9 +512,9 @@ def read_dataframe(
             if dtype == "string":
                 try:
                     df[c] = df[c].map(
-                        lambda value: json.loads(value)
-                        if isinstance(value, str)
-                        else None
+                        lambda value: (
+                            json.loads(value) if isinstance(value, str) else None
+                        )
                     )
                 except Exception:
                     warnings.warn(
