@@ -14,6 +14,7 @@ from pyogrio._compat import (
     HAS_PYARROW,
     HAS_PYPROJ,
     HAS_SHAPELY,
+    SHAPELY_GE_21,
 )
 from pyogrio.core import vsi_rmtree
 from pyogrio.raw import read, write
@@ -79,6 +80,10 @@ requires_gdal_geos = pytest.mark.skipif(
 )
 
 requires_shapely = pytest.mark.skipif(not HAS_SHAPELY, reason="Shapely >= 2.0 required")
+
+requires_shapely_ge_21 = pytest.mark.skipif(
+    not SHAPELY_GE_21, reason="Shapely >= 2.1 required for ZM geometries"
+)
 
 # Warnings to be ignored if pyproj is not available
 PROJ_WARNINGS = [

@@ -2,6 +2,19 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
+### Potentially breaking changes
+
+-   The `geometry_type` returned for layers with a Measured dimension in
+    `read_info` has been standardized to the WKT geometry types: e.g.
+    'Point ZM' instead of 'Measured 3D Point'. Using the old geometry types
+    has also been deprecated in e.g. `write_dataframe`: a `FutureWarning` will
+    be given if an old type is passed for the `geometry_type` parameter (#593).
+
+### Improvements
+
+-   In `read_dataframe` the Measured dimension is now retained if shapely >= 2.1.
+    This was already the case for `use_arrow=True` (#593).
+
 ### Packaging
 
 -   Minimum required Python version is now 3.11 (#655).
@@ -18,7 +31,7 @@
 -   Add `list_drivers_details()` function to list the available drivers with more
     detailed properties like the long driver names, whether read/append/write is
     supported by the driver, the help topic URL, etc (#656).
--   Add whether append is supported in `list_drivers` (#559)
+-   Add whether append is supported in `list_drivers` (#559).
 -   Add `vsi_curl_clear_cache()` function to allow users to clear the local GDAL vsi cache
     associated with /vsicurl/ (and related file systems) (#605).
 -   Improve performance of `read_dataframe` (especially if a filter is used)

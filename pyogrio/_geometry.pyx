@@ -1,12 +1,12 @@
 import warnings
+
 from pyogrio._ogr cimport *
 from pyogrio._err cimport *
 from pyogrio._err import CPLE_BaseError, NullPointerError
 from pyogrio.errors import DataLayerError, GeometryError
 
 
-# Mapping of OGR integer geometry types to GeoJSON type names.
-
+# Mapping of OGR integer geometry types to WKT type names.
 GEOMETRY_TYPES = {
     wkbUnknown: "Unknown",
     wkbPoint: "Point",
@@ -18,22 +18,20 @@ GEOMETRY_TYPES = {
     wkbGeometryCollection: "GeometryCollection",
     wkbNone: None,
     wkbLinearRing: "LinearRing",
-    # WARNING: Measured types are not supported in GEOS and downstream uses
-    # these are stripped automatically to their corresponding 2D / 3D types
-    wkbPointM: "PointM",
-    wkbLineStringM: "Measured LineString",
-    wkbPolygonM: "Measured Polygon",
-    wkbMultiPointM: "Measured MultiPoint",
-    wkbMultiLineStringM: "Measured MultiLineString",
-    wkbMultiPolygonM: "Measured MultiPolygon",
-    wkbGeometryCollectionM: "Measured GeometryCollection",
-    wkbPointZM: "Measured 3D Point",
-    wkbLineStringZM: "Measured 3D LineString",
-    wkbPolygonZM: "Measured 3D Polygon",
-    wkbMultiPointZM: "Measured 3D MultiPoint",
-    wkbMultiLineStringZM: "Measured 3D MultiLineString",
-    wkbMultiPolygonZM: "Measured 3D MultiPolygon",
-    wkbGeometryCollectionZM: "Measured 3D GeometryCollection",
+    wkbPointM: "Point M",
+    wkbLineStringM: "LineString M",
+    wkbPolygonM: "Polygon M",
+    wkbMultiPointM: "MultiPoint M",
+    wkbMultiLineStringM: "MultiLineString M",
+    wkbMultiPolygonM: "MultiPolygon M",
+    wkbGeometryCollectionM: "GeometryCollection M",
+    wkbPointZM: "Point ZM",
+    wkbLineStringZM: "LineString ZM",
+    wkbPolygonZM: "Polygon ZM",
+    wkbMultiPointZM: "MultiPoint ZM",
+    wkbMultiLineStringZM: "MultiLineString ZM",
+    wkbMultiPolygonZM: "MultiPolygon ZM",
+    wkbGeometryCollectionZM: "GeometryCollection ZM",
     wkbPoint25D: "Point Z",
     wkbLineString25D: "LineString Z",
     wkbPolygon25D: "Polygon Z",
@@ -45,18 +43,7 @@ GEOMETRY_TYPES = {
 
 GEOMETRY_TYPE_CODES = {v: k for k, v in GEOMETRY_TYPES.items()}
 
-# add additional aliases from 2.5D format
-GEOMETRY_TYPE_CODES.update({
-    "2.5D Point": wkbPoint25D,
-    "2.5D LineString": wkbLineString25D,
-    "2.5D Polygon": wkbPolygon25D,
-    "2.5D MultiPoint": wkbMultiPoint25D,
-    "2.5D MultiLineString": wkbMultiLineString25D,
-    "2.5D MultiPolygon": wkbMultiPolygon25D,
-    "2.5D GeometryCollection": wkbGeometryCollection25D
-})
-
-# 2.5D also represented using negative numbers not enumerated above
+# 2.5D/Z also represented using negative numbers not enumerated above
 GEOMETRY_TYPES.update({
     -2147483647: "Point Z",
     -2147483646: "LineString Z",
@@ -66,6 +53,31 @@ GEOMETRY_TYPES.update({
     -2147483642: "MultiPolygon Z",
     -2147483641: "GeometryCollection Z",
 })
+
+# Deprecated geometry type names for backwards compatibility
+GEOMETRY_TYPE_CODES_OLD = {
+    "2.5D Point": wkbPoint25D,
+    "2.5D LineString": wkbLineString25D,
+    "2.5D Polygon": wkbPolygon25D,
+    "2.5D MultiPoint": wkbMultiPoint25D,
+    "2.5D MultiLineString": wkbMultiLineString25D,
+    "2.5D MultiPolygon": wkbMultiPolygon25D,
+    "2.5D GeometryCollection": wkbGeometryCollection25D,
+    "PointM": wkbPointM,
+    "Measured LineString": wkbLineStringM,
+    "Measured Polygon": wkbPolygonM,
+    "Measured MultiPoint": wkbMultiPointM,
+    "Measured MultiLineString": wkbMultiLineStringM,
+    "Measured MultiPolygon": wkbMultiPolygonM,
+    "Measured GeometryCollection": wkbGeometryCollectionM,
+    "Measured 3D Point": wkbPointZM,
+    "Measured 3D LineString": wkbLineStringZM,
+    "Measured 3D Polygon": wkbPolygonZM,
+    "Measured 3D MultiPoint": wkbMultiPointZM,
+    "Measured 3D MultiLineString": wkbMultiLineStringZM,
+    "Measured 3D MultiPolygon": wkbMultiPolygonZM,
+    "Measured 3D GeometryCollection": wkbGeometryCollectionZM,
+}
 
 
 cdef str get_geometry_type(void *ogr_layer):
@@ -100,18 +112,6 @@ cdef str get_geometry_type(void *ogr_layer):
     if ogr_type not in GEOMETRY_TYPES:
         raise GeometryError(f"Geometry type is not supported: {ogr_type}")
 
-    if OGR_GT_HasM(ogr_type):
-        original_type = GEOMETRY_TYPES[ogr_type]
-
-        # Downgrade the type to 2D / 3D
-        ogr_type = OGR_GT_SetModifier(ogr_type, OGR_GT_HasZ(ogr_type), 0)
-
-        # TODO: review; this might be annoying...
-        warnings.warn(
-            "Measured (M) geometry types are not supported. "
-            f"Original type '{original_type}' "
-            f"is converted to '{GEOMETRY_TYPES[ogr_type]}'")
-
     return GEOMETRY_TYPES[ogr_type]
 
 
@@ -129,7 +129,20 @@ cdef OGRwkbGeometryType get_geometry_type_code(str geometry_type) except *:
         geometry type code
 
     """
-    if geometry_type not in GEOMETRY_TYPE_CODES:
-        raise GeometryError(f"Geometry type is not supported: {geometry_type}")
+    geometry_type_code = GEOMETRY_TYPE_CODES.get(geometry_type, None)
+    if geometry_type_code is not None:
+        return geometry_type_code
 
-    return GEOMETRY_TYPE_CODES[geometry_type]
+    # Backwards compatibility for some old geometry type names
+    geometry_type_code = GEOMETRY_TYPE_CODES_OLD.get(geometry_type, None)
+    if geometry_type_code is not None:
+        warnings.warn(
+            f"geometry type name '{geometry_type}' is deprecated, please use "
+            f"'{GEOMETRY_TYPES[geometry_type_code]}' instead.",
+            category=FutureWarning,
+            stacklevel=2
+        )
+        return geometry_type_code
+
+    # No geometry type code found, so raise an error
+    raise GeometryError(f"Geometry type is not supported: {geometry_type}")
