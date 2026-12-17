@@ -511,7 +511,11 @@ def read_dataframe(
             dtype = pd.api.types.infer_dtype(df[c])
             if dtype == "string":
                 try:
-                    df[c] = df[c].map(json.loads, na_action="ignore")
+                    df[c] = df[c].map(
+                        lambda value: json.loads(value)
+                        if isinstance(value, str)
+                        else None
+                    )
                 except Exception:
                     warnings.warn(
                         f"Could not parse column '{c}' as JSON; leaving as string",

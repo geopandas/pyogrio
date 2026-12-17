@@ -2,6 +2,10 @@
 
 ## 0.14.0 (yyyy-mm-dd)
 
+## Improvements
+
+-   Support roundtripping dict columns with use_arrow=False (#742).
+
 ### Bug fixes
 
 -   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
