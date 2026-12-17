@@ -5,6 +5,8 @@
 ### Bug fixes
 
 -   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
+-   Fix writing dict column with use_arrow results in a seperate column per key value
+    (#741).
 
 ### Packaging
 
