@@ -837,7 +837,9 @@ def write_dataframe(
                         if (
                             flatten_struct_cols
                             and len(non_null) > 0
-                            and non_null.map(lambda value: isinstance(value, dict)).all()
+                            and non_null.map(
+                                lambda value: isinstance(value, dict)
+                            ).all()
                         ):
                             df[name] = df[name].map(dict_to_json)
                             json_cols.append(name)
