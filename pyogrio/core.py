@@ -268,9 +268,11 @@ def read_info(
     data data source, if the field name can by customized (e.g. in GPKG). If no custom
     name is supported, ``geometry_name`` will be "" (e.g. ESRI Shapefile).
 
-    ``encoding`` will be ``UTF-8`` if either the native encoding is likely to be
-    ``UTF-8`` or GDAL can automatically convert from the detected native encoding
-    to ``UTF-8``.
+    ``encoding`` will be ``UTF-8`` if either the file is likely to be encoded in
+    ``UTF-8`` or if GDAL can automatically convert from the native encoding of the file
+    to ``UTF-8``. For example if a Shapefile includes a .cpg file specifying a different
+    encoding, GDAL will handle the conversion to UTF-8 automatically and the encoding
+    returned here will be ``UTF-8``.
 
     Parameters
     ----------
