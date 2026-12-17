@@ -3086,7 +3086,11 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
     [
         ("1 Point Z", "Point Z", False, ["Point Z (0 0 0)"]),
         pytest.param(
-            "1 Point M", "Point M", False, ["Point M (0 0 0)"], marks=requires_shapely_ge_21
+            "1 Point M",
+            "Point M",
+            False,
+            ["Point M (0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
         pytest.param(
             "1 Point ZM",
