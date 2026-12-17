@@ -799,8 +799,7 @@ def write_dataframe(
         #   struct columns to a JSON string and mark them as JSON subtype.
         # - Columns that cannot be treated by from_pandas are saved as strings.
         drivers_with_native_struct_support = {"Parquet", "Arrow"}
-        _, resolved_driver = _get_write_path_driver(path, driver, append=append)
-        flatten_struct_cols = resolved_driver not in drivers_with_native_struct_support
+        flatten_struct_cols = driver not in drivers_with_native_struct_support
 
         def dict_to_json(value):
             # pd.isna on a dict returns False, so dict values are serialized
