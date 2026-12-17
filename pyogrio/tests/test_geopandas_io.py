@@ -279,8 +279,12 @@ def test_read_no_geometry_no_columns_no_fids(naturalearth_lowres, use_arrow):
     "wkts",
     [
         ["POINT Z (0 0 0)", "POINT Z (1 1 0)"],
-        ["POINT M (0 0 0)", "POINT M (1 1 0)"],
-        ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"],
+        pytest.param(
+            ["POINT M (0 0 0)", "POINT M (1 1 0)"], marks=requires_shapely_ge_21
+        ),
+        pytest.param(
+            ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"], marks=requires_shapely_ge_21
+        ),
     ],
 )
 def test_read_force_2d(tmp_path, wkts, use_arrow):
@@ -1616,8 +1620,12 @@ def test_read_fids_arrow_warning_old_gdal(naturalearth_lowres_all_ext):
     "wkts",
     [
         ["POINT Z (0 0 0)", "POINT Z (1 1 0)"],
-        ["POINT M (0 0 0)", "POINT M (1 1 0)"],
-        ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"],
+        pytest.param(
+            ["POINT M (0 0 0)", "POINT M (1 1 0)"], marks=requires_shapely_ge_21
+        ),
+        pytest.param(
+            ["POINT ZM (0 0 0 0)", "POINT ZM (1 1 0 0)"], marks=requires_shapely_ge_21
+        ),
     ],
 )
 def test_read_fids_force_2d(tmp_path, wkts, use_arrow):
@@ -1974,6 +1982,7 @@ def test_read_zm(line_zm_file, use_arrow):
 )
 @pytest.mark.parametrize("promote_to_multi", [True, False])
 @pytest.mark.requires_arrow_write_api
+@pytest.mark.requires_shapely_ge_21
 def test_write_read_zm(tmp_path, wkt, promote_to_multi, use_arrow):
     df = gp.GeoDataFrame(
         data={"id": [0], "geometry": [shapely.from_wkt(wkt)]}, crs="EPSG:4326"
@@ -3076,8 +3085,16 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
     "test_descr, exp_geometry_type, mixed_dimensions, wkt",
     [
         ("1 Point Z", "Point Z", False, ["Point Z (0 0 0)"]),
-        ("1 Point M", "Point M", False, ["Point M (0 0 0)"]),
-        ("1 Point ZM", "Point ZM", False, ["Point ZM (0 0 0 0)"]),
+        pytest.param(
+            "1 Point M", "Point M", False, ["Point M (0 0 0)"], marks=requires_shapely_ge_21
+        ),
+        pytest.param(
+            "1 Point ZM",
+            "Point ZM",
+            False,
+            ["Point ZM (0 0 0 0)"],
+            marks=requires_shapely_ge_21,
+        ),
         ("1 LineString Z", "LineString Z", False, ["LineString Z (0 0 0, 1 1 0)"]),
         (
             "1 Polygon Z",
@@ -3086,12 +3103,19 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             ["Polygon Z ((0 0 0, 0 1 0, 1 1 0, 0 0 0))"],
         ),
         ("1 MultiPoint Z", "MultiPoint Z", False, ["MultiPoint Z (0 0 0, 1 1 0)"]),
-        ("1 MultiPoint M", "MultiPoint M", False, ["MultiPoint M (0 0 0, 1 1 0)"]),
-        (
+        pytest.param(
+            "1 MultiPoint M",
+            "MultiPoint M",
+            False,
+            ["MultiPoint M (0 0 0, 1 1 0)"],
+            marks=requires_shapely_ge_21,
+        ),
+        pytest.param(
             "1 MultiPoint ZM",
             "MultiPoint ZM",
             False,
             ["MultiPoint ZM (0 0 0 0, 1 1 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
         (
             "1 MultiLineString Z",
@@ -3099,11 +3123,12 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             False,
             ["MultiLineString Z ((0 0 0, 1 1 0), (2 2 2, 3 3 2))"],
         ),
-        (
+        pytest.param(
             "1 MultiLineString M",
             "MultiLineString M",
             False,
             ["MultiLineString M ((0 0 0, 1 1 0), (2 2 2, 3 3 2))"],
+            marks=requires_shapely_ge_21,
         ),
         (
             "1 MultiPolygon Z",
@@ -3127,17 +3152,19 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             False,
             ["LineString Z (0 0 0, 1 1 0)", "Point Z (0 0 0)"],
         ),
-        (
+        pytest.param(
             "Point M + LineString M",
             "Unknown",
             False,
             ["LineString M (0 0 0, 1 1 0)", "Point M (0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "Point ZM + LineString ZM",
             "Unknown",
             False,
             ["LineString ZM (0 0 0 0, 1 1 0 0)", "Point ZM (0 0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
         (
             "Point Z + LineString",
@@ -3145,23 +3172,26 @@ def test_write_geometry_types_z_m_old(tmp_path, wkt, geom_type_old, use_arrow):
             True,
             ["LineString (0 0, 1 1)", "Point Z (0 0 0)"],
         ),
-        (
+        pytest.param(
             "Point M + LineString",
             "Unknown",
             True,
             ["LineString (0 0, 1 1)", "Point M (0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "Point M + LineString Z",
             "Unknown",
             True,
             ["LineString Z (0 0 0, 1 1 1)", "Point M (0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
-        (
+        pytest.param(
             "Point ZM + LineString M",
             "Unknown",
             True,
             ["LineString M (0 0 0, 1 1 1)", "Point ZM (0 0 0 0)"],
+            marks=requires_shapely_ge_21,
         ),
     ],
 )
