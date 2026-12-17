@@ -748,6 +748,8 @@ def test_roundtrip_dict_col(
         ]
     else:
         result_values = result["dict_col"].to_list()
+    # Older GDAL versions return null dict values as nan instead of None
+    result_values = [None if pd.isna(value) else value for value in result_values]
     assert result_values == expected
 
 
