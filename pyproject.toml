@@ -1,15 +1,17 @@
 [build-system]
 requires = [
     # keep in sync with a subset of [dependency-groups.build]
-    "setuptools>=77",
-    "Cython>=3.1",
+    "scikit-build-core",
+    "cython>=3.1",
+    "cython-cmake",
     "versioneer>=0.28,<0.30",
 ]
-build-backend = "setuptools.build_meta"
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "pyogrio"
-dynamic = ["version"]
+# dynamic = ["version"]
+version = "0.14.0.dev0"
 authors = [
     { name = "Brendan C. Ward", email = "bcward@astutespruce.com" },
     { name = "pyogrio contributors" },
@@ -36,8 +38,9 @@ geopandas = ["geopandas"]
 [dependency-groups]
 build = [
     # keep in sync with a superset of [build-system.requires]
-    "setuptools>=77",
-    "Cython>=3.1",
+    "scikit-build-core",
+    "cython>=3.1",
+    "cython-cmake",
     "versioneer[toml]>=0.28,<0.30",
 ]
 benchmarks = ["pytest-benchmark"]
@@ -53,6 +56,36 @@ dev = [
 Home = "https://pyogrio.readthedocs.io/"
 Repository = "https://github.com/geopandas/pyogrio"
 
+[tool.scikit-build]
+# Ninja < 1.10 gives error about not supporting multiple outputs (from cython-cmake)
+# Ensure scikit-build-core will install a newer one from PyPI if the system
+# ninja is too old (e.g. the ninja-build package on manylinux images)
+ninja.version = ">=1.10"
+
+sdist.exclude = [
+    ".github",
+    "benchmarks",
+    ".gitignore",
+    ".gitattributes",
+    ".pre-commit-config.yaml",
+]
+wheel.exclude = ["**.pyx", "**.pxd", "**.h"]
+
+[[tool.scikit-build.overrides]]
+# When building against the Limited API (for stable abi3 wheels), set the
+# appropriate wheel.py-api tag. scikit-build-core will automatically only actually
+# target the stable ABI if the python version is >= the tag version, and the
+# interpreter supports it (CPython, non-freethreaded)
+if.env.PYOGRIO_LIMITED_API = true
+wheel.py-api = "cp311"
+# python_add_library(... USE_SABI) requires CMake >= 3.26
+cmake.version = ">=3.26"
+
+[[tool.scikit-build.overrides]]
+# When building in editable mode, default to use a reusable build directory
+if.state = "editable"
+build-dir = "build/{wheel_tag}"
+
 [tool.cibuildwheel]
 skip = ["*musllinux*"]
 archs = ["auto64"]
@@ -62,22 +95,17 @@ build-verbosity = 3
 
 [tool.cibuildwheel.environment]
 VCPKG_INSTALL = "$VCPKG_INSTALLATION_ROOT/installed/$VCPKG_DEFAULT_TRIPLET"
-GDAL_INCLUDE_PATH = "$VCPKG_INSTALL/include"
-GDAL_LIBRARY_PATH = "$VCPKG_INSTALL/lib"
-# GDAL_VERSION is set in release.yml
+CMAKE_PREFIX_PATH = "$VCPKG_INSTALL"
 PYOGRIO_PACKAGE_DATA = 1
 PYOGRIO_LIMITED_API = 1
 GDAL_DATA = "$VCPKG_INSTALL/share/gdal"
 PROJ_DATA = "$VCPKG_INSTALL/share/proj"
 MACOSX_DEPLOYMENT_TARGET = "12.0"
 
-[tool.cibuildwheel.linux]
-environment-pass = ["GDAL_VERSION"]
-
 [tool.cibuildwheel.macos]
 repair-wheel-command = [
-    "DYLD_LIBRARY_PATH=$GDAL_LIBRARY_PATH delocate-listdeps {wheel}",
-    "DYLD_LIBRARY_PATH=$GDAL_LIBRARY_PATH delocate-wheel --require-archs {delocate_archs} -w {dest_dir} {wheel}",
+    "DYLD_LIBRARY_PATH=$VCPKG_INSTALL/lib delocate-listdeps {wheel}",
+    "DYLD_LIBRARY_PATH=$VCPKG_INSTALL/lib delocate-wheel --require-archs {delocate_archs} -w {dest_dir} {wheel}",
 ]
 
 [tool.cibuildwheel.windows]
@@ -110,7 +138,6 @@ extend-exclude = [
     "benchmarks/*",
     "pyogrio/_version.py",
     "conf.py",
-    "setup.py",
 ]
 
 [tool.ruff.lint]

@@ -84,13 +84,19 @@ exactly the same GDAL library.
 
 Clone this repository to a local folder.
 
-Install an appropriate distribution of GDAL for your system. Either `gdal-config` must
-be on your system path (to automatically determine the GDAL paths), or either the
-`GDAL_INCLUDE_PATH`, `GDAL_LIBRARY_PATH`, and `GDAL_VERSION` environment variables need
-to be set. Specific instructions on how to install these dependencies on Windows can be
-found below.
+Install an appropriate distribution of GDAL for your system. When GDAL is installed
+in a standard location (or when installed in a conda environment), CMake will typically
+be able to find it automatically.
+Otherwise, specify this location by setting the `CMAKE_PREFIX_PATH` environment
+variable to the installation location of GDAL, or `GDAL_DIR` to the location of
+`GDALConfig.cmake`.
 
-Building Pyogrio requires requires `Cython`, `numpy`, and `pandas`.
+For backwards compatibility, the build script will also check if the
+`GDAL_INCLUDE_PATH`, `GDAL_LIBRARY_PATH`, and `GDAL_VERSION` environment variables
+are set, but this is deprecated and support for this will be removed in a future
+release.
+
+Building Pyogrio requires requires `scikit-build-core` (which uses `cmake`) and `cython`. 
 
 Pyogrio follows the [GeoPandas Style Guide](https://geopandas.org/en/stable/community/contributing.html#style-guide-linting)
 and uses `Ruff` to ensure consistent formatting.
@@ -102,7 +108,7 @@ automatically verified when you commit code.
 pre-commit install
 ```
 
-Run `python setup.py develop` to build the extensions in Cython.
+Run `python -m pip install -e .` to build and install a development version of pyogrio.
 
 Tests are run using `pytest`:
 
@@ -136,26 +142,21 @@ To build on Windows, you need to provide additional environment variables or
 command-line parameters because the location of the GDAL binaries and headers
 cannot be automatically determined.
 
-Assuming GDAL 3.8.3 is installed to `c:\GDAL`, you can set the `GDAL_INCLUDE_PATH`,
-`GDAL_LIBRARY_PATH` and `GDAL_VERSION` environment variables and build as follows:
+Assuming GDAL 3.8.3 is installed to `c:\GDAL`, you can set the `CMAKE_PREFIX_PATH`,
+environment variable and build as follows:
 
 ```bash
-set GDAL_INCLUDE_PATH=C:\GDAL\include
-set GDAL_LIBRARY_PATH=C:\GDAL\lib
-set GDAL_VERSION=3.8.3
-python -m pip install --no-deps --force-reinstall --no-use-pep517 -e . -v
+set CMAKE_PREFIX_PATH=C:/GDAL/
+python -m pip install --no-deps --force-reinstall -e . -v
 ```
 
 Alternatively, you can pass those options also as command-line parameters:
 
 ```bash
-python -m pip install --install-option=build_ext --install-option="-IC:\GDAL\include" --install-option="-lgdal_i" --install-option="-LC:\GDAL\lib" --install-option="--gdalversion=3.8.3" --no-deps --force-reinstall --no-use-pep517 -e . -v
+python -m pip install -Ccmake.define.CMAKE_PREFIX_PATH="C:/GDAL" --no-deps --force-reinstall -e . -v
 ```
 
 The location of the GDAL DLLs must be on your system `PATH`.
-
-`--no-use-pep517` is required in order to pass additional options to the build
-backend (see https://github.com/pypa/pip/issues/5771).
 
 #### Conda
 
@@ -168,22 +169,16 @@ dependencies like this:
 conda env create -f environment-dev.yml
 ```
 
-Before being able to build on Windows, you need to set some additional environment
-variables because the location of the GDAL binaries and headers cannot be
-automatically determined.
-
-After activating the `pyogrio-dev` environment the `CONDA_PREFIX` environment variable
-will be available. Assuming GDAL 3.8.3 is installed, you will be able to set the
-necessary environment variables as follows:
+After activating the `pyogrio-dev` environment, CMake should be able to find the
+GDAL library in the conda environment. If not, you can still manually set the
+`CMAKE_PREFIX_PATH` environment variable to the `CONDA_PREFIX` environment variable:
 
 ```bash
-set GDAL_INCLUDE_PATH=%CONDA_PREFIX%\Library\include
-set GDAL_LIBRARY_PATH=%CONDA_PREFIX%\Library\lib
-set GDAL_VERSION=3.8.3
+set CMAKE_PREFIX_PATH=%CONDA_PREFIX%\Library
 ```
 
-Now you should be able to run `python setup.py develop` to build the extensions in
-Cython.
+Now you should be able to run `python -m pip install -e .` to build and install
+a development version of pyogrio.
 
 ## GDAL and PROJ data files
 
