@@ -22,6 +22,7 @@ from pyogrio import (
 )
 from pyogrio._compat import (
     GDAL_GE_37,
+    GDAL_GE_310,
     GDAL_GE_311,
     GDAL_GE_312,
     GDAL_GE_314,
@@ -748,8 +749,9 @@ def test_roundtrip_dict_col(
         ]
     else:
         result_values = result["dict_col"].to_list()
-    # Older GDAL versions return null dict values as nan instead of None
-    result_values = [None if pd.isna(value) else value for value in result_values]
+    if not GDAL_GE_310:
+        # Older GDAL versions return null dict values as nan instead of None
+        result_values = [None if pd.isna(value) else value for value in result_values]
     assert result_values == expected
 
 
