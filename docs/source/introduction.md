@@ -347,6 +347,38 @@ a `Pandas` `DataFrame`.
 You can also read nonspatial tables, such as tables within an ESRI File Geodatabase
 or a DBF file, directly into a Pandas `DataFrame`.
 
+## Read points from coordinate columns in a CSV
+
+GDAL's [CSV driver](https://gdal.org/en/stable/drivers/vector/csv.html) can
+construct point geometries from two ordinary CSV columns. Pass
+`X_POSSIBLE_NAMES` and `Y_POSSIBLE_NAMES` together as driver-specific open
+options to {func}`~pyogrio.read_dataframe`.
+
+For example, download the
+[archived Dublin cycle parking CSV](https://spreadsheettoapp.ai/examples/dublin-cycle-parking/source.csv)
+(Dublin City Council, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+and save it as `dublin-cycle-parking.csv`:
+
+```python
+>>> from pyogrio import read_dataframe
+>>> path = "dublin-cycle-parking.csv"
+>>> table = read_dataframe(path)
+>>> len(table), "geometry" in table.columns
+(1014, False)
+>>> points = read_dataframe(path, X_POSSIBLE_NAMES="Longitude", Y_POSSIBLE_NAMES="Latitude")
+>>> len(points), points.geometry.nunique(), points.crs is None
+(1014, 1005, True)
+>>> points = points.set_crs("EPSG:4326")
+>>> drury = points.loc[points["location_stand"] == "Drury Street Car Park"]
+>>> drury["type_stands"].tolist()
+['Cargo Bike Stand', 'Indoor Cycle Parking']
+```
+
+For longitude and latitude data, longitude is X and latitude is Y. The CSV's
+coordinate columns do not supply CRS metadata. Assign a CRS only when it is
+known from the source. The two Drury Street features have the same geometry
+and distinct attributes, so a point geometry need not identify a unique row.
+
 ## Read feature bounds
 
 You can read the bounds of all or a subset of features in the dataset in order
