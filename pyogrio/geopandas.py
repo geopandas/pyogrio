@@ -374,6 +374,16 @@ def read_dataframe(
     read_func = read_arrow if use_arrow else read
     gdal_force_2d = False if use_arrow else force_2d
 
+    # GDAL needs the geometry to apply spatial filters, even for attributes only.
+    drop_geometry = (
+        use_arrow and not read_geometry and (bbox is not None or mask is not None)
+    )
+    if drop_geometry and not fid_as_index and columns is not None and len(columns) == 0:
+        raise ValueError(
+            "at least one of read_geometry or return_fids must be True or columns must "
+            "be None or non-empty"
+        )
+
     # Always read datetimes as string values to preserve (mixed) time zone info
     # correctly. If arrow is not used, it is needed because numpy does not
     # directly support time zones + performance is also a lot better. If arrow
@@ -385,7 +395,7 @@ def read_dataframe(
         layer=layer,
         encoding=encoding,
         columns=columns,
-        read_geometry=read_geometry,
+        read_geometry=read_geometry or drop_geometry,
         force_2d=gdal_force_2d,
         skip_features=skip_features,
         max_features=max_features,
@@ -404,6 +414,12 @@ def read_dataframe(
         import pyarrow as pa
 
         meta, table = result
+        geometry_name = meta["geometry_name"] or "wkb_geometry"
+        if drop_geometry and meta["geometry_type"] is not None:
+            # GDAL appends geometry after attributes, which may share its name.
+            indices = table.schema.get_all_field_indices(geometry_name)
+            if indices:
+                table = table.remove_column(indices[-1])
 
         # split_blocks and self_destruct decrease memory usage, but have as side effect
         # that accessing table afterwards causes crash, so del table to avoid.
@@ -468,11 +484,10 @@ def read_dataframe(
             df = df.set_index(meta["fid_column"])
             df.index.names = ["fid"]
 
-        geometry_name = meta["geometry_name"] or "wkb_geometry"
         if not fid_as_index and len(df.columns) == 0:
             # Index not asked, no geometry column and no attribute columns: return empty
             return pd.DataFrame()
-        elif geometry_name in df.columns:
+        elif read_geometry and geometry_name in df.columns:
             wkb_values = df.pop(geometry_name)
             if PANDAS_GE_15 and wkb_values.dtype != object:
                 if (

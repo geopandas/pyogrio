@@ -4,6 +4,10 @@
 
 ### Bug fixes
 
+-   Fix spatial filtering with `read_geometry=False` in `read_dataframe` when using
+    Arrow. `read_arrow` and `open_arrow` now reject this combination instead of
+    silently returning incorrect results (#735).
+
 -   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
 
 ### Packaging
