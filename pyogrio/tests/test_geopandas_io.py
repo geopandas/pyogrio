@@ -1,4 +1,5 @@
 import contextlib
+import json
 import locale
 import os
 import re
@@ -508,6 +509,43 @@ def test_read_list_types(list_field_values_files, use_arrow):
 
     assert pd.isna(result["list_string_with_null"][3])
     assert result["list_string_with_null"][4] == [""]
+
+
+@pytest.mark.parametrize("fids, order", [(None, [0, 1]), ([1, 0], [1, 0])])
+def test_read_numeric_list_subtypes(tmp_path, fids, order):
+    columns = {
+        "flags": (np.bool_, [[True, False], [False]]),
+        "weights": (np.float32, [[0.25, -1.5], [0.0]]),
+        "small": (np.int16, [[-100, 40], [-9]]),
+        "counts": (np.int64, [[2**54 + 1, 0], [7]]),
+    }
+    features = [
+        {
+            "type": "Feature",
+            "geometry": None,
+            "properties": {name: values[i] for name, (_, values) in columns.items()},
+        }
+        for i in range(2)
+    ]
+    (tmp_path / "source.geojson").write_text(
+        json.dumps({"type": "FeatureCollection", "features": features})
+    )
+    # The VRT declares the exact OGR subtypes without an optional GDAL driver.
+    vrt = tmp_path / "typed.vrt"
+    vrt.write_text("""<OGRVRTDataSource><OGRVRTLayer name="typed">
+        <SrcDataSource relativeToVRT="1">source.geojson</SrcDataSource>
+        <SrcLayer>source</SrcLayer>
+        <Field name="flags" type="IntegerList" subtype="Boolean"/>
+        <Field name="weights" type="RealList" subtype="Float32"/>
+        <Field name="small" type="IntegerList" subtype="Int16"/>
+        <Field name="counts" type="Integer64List"/>
+    </OGRVRTLayer></OGRVRTDataSource>""")
+
+    result = read_dataframe(vrt, use_arrow=False, fids=fids)
+    for name, (dtype, values) in columns.items():
+        for actual, i in zip(result[name], order, strict=True):
+            assert actual.dtype == dtype
+            np.testing.assert_array_equal(actual, values[i])
 
 
 @pytest.mark.parametrize("columns", [None, [], ["list_int", "list_string"]])
