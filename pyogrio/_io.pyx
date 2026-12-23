@@ -2066,6 +2066,9 @@ def ogr_open_arrow(
         geometry_type = get_geometry_type(ogr_layer)
 
         geometry_name = get_string(OGR_L_GetGeometryColumn(ogr_layer))
+        if read_geometry and geometry_type is not None and not geometry_name:
+            # GDAL uses this name in the Arrow schema for unnamed geometry fields.
+            geometry_name = "wkb_geometry"
 
         fid_column = get_string(OGR_L_GetFIDColumn(ogr_layer))
         fid_column_where = fid_column

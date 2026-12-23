@@ -409,7 +409,7 @@ def open_arrow(
     >>>     meta, stream = source
     >>>     # wrap the arrow stream object in a pyarrow RecordBatchReader
     >>>     reader = pa.RecordBatchReader.from_stream(stream)
-    >>>     geom_col = meta["geometry_name"] or "wkb_geometry"
+    >>>     geom_col = meta["geometry_name"]
     >>>     for batch in reader:
     >>>         geometries = shapely.from_wkb(batch[geom_col])
 
@@ -420,7 +420,7 @@ def open_arrow(
 
     >>> with open_arrow(path, use_pyarrow=True) as source:
     >>>     meta, reader = source
-    >>>     geom_col = meta["geometry_name"] or "wkb_geometry"
+    >>>     geom_col = meta["geometry_name"]
     >>>     for batch in reader:
     >>>         geometries = shapely.from_wkb(batch[geom_col])
 
