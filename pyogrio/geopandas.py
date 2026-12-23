@@ -45,6 +45,10 @@ def _try_parse_datetime(ser, datetime_as_string: bool, mixed_offsets_as_utc: boo
     import pandas as pd  # only called when pandas is known to be installed
     from pandas.api.types import is_string_dtype
 
+    if __gdal_version__ < (3, 7, 0) and is_string_dtype(ser.dtype):
+        # GDAL < 3.7 doesn't return datetimes in ISO8601 format, so fix that
+        ser = ser.str.replace(" ", "T").str.replace("/", "-")
+
     datetime_kwargs = {}
     if datetime_as_string:
         if not is_string_dtype(ser.dtype):
@@ -56,9 +60,6 @@ def _try_parse_datetime(ser, datetime_as_string: bool, mixed_offsets_as_utc: boo
                 res[ser.isna()] = None
             res = res.str.replace(" ", "T")
             return res
-        if __gdal_version__ < (3, 7, 0):
-            # GDAL < 3.7 doesn't return datetimes in ISO8601 format, so fix that
-            return ser.str.replace(" ", "T").str.replace("/", "-")
         return ser
 
     if PANDAS_GE_22:

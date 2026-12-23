@@ -4,12 +4,14 @@
 
 ### Bug fixes
 
+-   Fix writing (replacing) to existing file does not work for Parquet driver (#737).
 -   Arrow reads now report the name of an unnamed geometry field as
     `wkb_geometry`, matching the Arrow column. An attribute with the same name
     in a nonspatial layer is no longer interpreted as geometry (#204).
 
 ### Packaging
 
+-   Minimum required Python version is now 3.11 (#655).
 -   The macOS and Linux wheels no longer export the symbols of the libraries
     linked into GDAL, which could clash with other copies loaded in the same
     process: on macOS, with pyogrio imported before rasterio, writing a
