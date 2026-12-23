@@ -804,7 +804,10 @@ cdef get_fields(OGRLayerH ogr_layer, str encoding, use_arrow=False):
         subtype = FIELD_SUBTYPES.get(field_subtype)
         if subtype is not None:
             # bool, int16, float32 dtypes
-            np_type = subtype
+            if field_type in (OFTIntegerList, OFTRealList):
+                np_type = f"list({subtype})"
+            else:
+                np_type = subtype
 
         fields_view[i, 0] = i
         fields_view[i, 1] = field_type
@@ -1025,6 +1028,22 @@ cdef process_geometry(OGRFeatureH ogr_feature, int i, geom_view, uint8_t force_2
             free(wkb)
 
 
+cdef get_field_dtypes(fields, bint datetime_as_string):
+    """Keep each list in an object slot, with a separately typed array inside."""
+    column_dtypes = []
+    list_dtypes = []
+    for dtype in fields[:, 3]:
+        if dtype.startswith("list("):
+            column_dtypes.append("object")
+            list_dtypes.append(np.dtype(dtype[5:-1]))
+        else:
+            column_dtypes.append(
+                "object" if datetime_as_string and dtype.startswith("datetime") else dtype
+            )
+            list_dtypes.append(None)
+    return column_dtypes, list_dtypes
+
+
 @cython.boundscheck(False)  # Deactivate bounds checking
 @cython.wraparound(False)   # Deactivate negative indexing.
 cdef process_fields(
@@ -1035,6 +1054,7 @@ cdef process_fields(
     list field_data_view,
     list field_indexes,
     list field_ogr_types,
+    list list_dtypes,
     encoding,
     bint datetime_as_string
 ):
@@ -1058,6 +1078,8 @@ cdef process_fields(
         A list with the indexes to each field in the feature
     field_ogr_types : object
         A list with the OGR types for each field
+    list_dtypes : object
+        NumPy element type for each list field, or None for scalar fields
     encoding : object
         The encoding to use for reading string field data
     datetime_as_string : bint
@@ -1176,7 +1198,7 @@ cdef process_fields(
             # According to GDAL doc, this can return NULL for an empty list, which is a
             # valid result. So don't use check_pointer as it would throw an exception.
             ints_c = OGR_F_GetFieldAsIntegerList(ogr_feature, field_index, &ret_length)
-            int_arr = np.ndarray(shape=(ret_length,), dtype=np.int32)
+            int_arr = np.ndarray(shape=(ret_length,), dtype=list_dtypes[j])
             for j in range(ret_length):
                 int_arr[j] = ints_c[j]
             data[i] = int_arr
@@ -1188,7 +1210,7 @@ cdef process_fields(
                 ogr_feature, field_index, &ret_length
             )
 
-            int_arr = np.ndarray(shape=(ret_length,), dtype=np.int64)
+            int_arr = np.ndarray(shape=(ret_length,), dtype=list_dtypes[j])
             for j in range(ret_length):
                 int_arr[j] = int64s_c[j]
             data[i] = int_arr
@@ -1200,7 +1222,7 @@ cdef process_fields(
                 ogr_feature, field_index, &ret_length
             )
 
-            double_arr = np.ndarray(shape=(ret_length,), dtype=np.float64)
+            double_arr = np.ndarray(shape=(ret_length,), dtype=list_dtypes[j])
             for j in range(ret_length):
                 double_arr[j] = doubles_c[j]
             data[i] = double_arr
@@ -1290,6 +1312,8 @@ cdef get_features(
     n_fields = fields.shape[0]
     field_data_chunks: list[list[np.ndarray]] = []
 
+    column_dtypes, list_dtypes = get_field_dtypes(fields, datetime_as_string)
+
     def add_data_chunk(size):
         """Add a new data chunk to the output array lists."""
         if return_fids:
@@ -1298,16 +1322,8 @@ cdef get_features(
             geom_chunks.append(np.empty(shape=(size, ), dtype="object"))
 
         field_data_chunk: list[np.ndarray] = []
-        for field_index in range(n_fields):
-            if datetime_as_string and fields[field_index, 3].startswith("datetime"):
-                dtype = "object"
-            elif fields[field_index, 3].startswith("list"):
-                dtype = "object"
-            else:
-                dtype = fields[field_index, 3]
-
+        for dtype in column_dtypes:
             field_data_chunk.append(np.empty(shape=(size, ), dtype=dtype))
-
         field_data_chunks.append(field_data_chunk)
 
     i = 0
@@ -1373,7 +1389,7 @@ cdef get_features(
 
             process_fields(
                 ogr_feature, i, n_fields, field_data_chunks[last_chunk_index],
-                field_data_view, field_indexes, field_ogr_types, encoding,
+                field_data_view, field_indexes, field_ogr_types, list_dtypes, encoding,
                 datetime_as_string
             )
 
@@ -1482,16 +1498,8 @@ cdef get_features_by_fid(
     n_fields = fields.shape[0]
     field_indexes = list(fields[:, 0])
     field_ogr_types = list(fields[:, 1])
-    field_data = [
-        np.empty(
-            shape=(count, ),
-            dtype=(
-                "object"
-                if datetime_as_string and fields[field_index, 3].startswith("datetime")
-                else fields[field_index, 3]
-            )
-        ) for field_index in range(n_fields)
-    ]
+    column_dtypes, list_dtypes = get_field_dtypes(fields, datetime_as_string)
+    field_data = [np.empty(shape=(count, ), dtype=dtype) for dtype in column_dtypes]
 
     field_data_view = [field_data[field_index][:] for field_index in range(n_fields)]
 
@@ -1515,7 +1523,7 @@ cdef get_features_by_fid(
 
             process_fields(
                 ogr_feature, i, n_fields, field_data, field_data_view,
-                field_indexes, field_ogr_types, encoding, datetime_as_string
+                field_indexes, field_ogr_types, list_dtypes, encoding, datetime_as_string
             )
         finally:
             if ogr_feature != NULL:
