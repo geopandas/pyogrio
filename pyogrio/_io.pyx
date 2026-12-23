@@ -1038,7 +1038,9 @@ cdef get_field_dtypes(fields, bint datetime_as_string):
             list_dtypes.append(np.dtype(dtype[5:-1]))
         else:
             column_dtypes.append(
-                "object" if datetime_as_string and dtype.startswith("datetime") else dtype
+                "object"
+                if datetime_as_string and dtype.startswith("datetime")
+                else dtype
             )
             list_dtypes.append(None)
     return column_dtypes, list_dtypes
@@ -1523,7 +1525,8 @@ cdef get_features_by_fid(
 
             process_fields(
                 ogr_feature, i, n_fields, field_data, field_data_view,
-                field_indexes, field_ogr_types, list_dtypes, encoding, datetime_as_string
+                field_indexes, field_ogr_types, list_dtypes,
+                encoding, datetime_as_string
             )
         finally:
             if ogr_feature != NULL:
