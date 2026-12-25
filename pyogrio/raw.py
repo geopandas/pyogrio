@@ -241,6 +241,8 @@ def read_arrow(
     """Read OGR data source into a pyarrow Table.
 
     See docstring of `read` for parameters.
+    Unlike `read`, this function cannot combine ``read_geometry=False`` with
+    ``bbox`` or ``mask``. Use `read_dataframe` to omit geometry after filtering.
 
     Returns
     -------
@@ -372,6 +374,8 @@ def open_arrow(
     """Open OGR data source as a stream of Arrow record batches.
 
     See docstring of `read` for parameters.
+    Unlike `read`, this function cannot combine ``read_geometry=False`` with
+    ``bbox`` or ``mask``. Use `read_dataframe` to omit geometry after filtering.
 
     The returned object is reading from a stream provided by OGR and must not be
     accessed after the OGR dataset has been closed, i.e. after the context manager has
@@ -445,6 +449,12 @@ def open_arrow(
         }
 
     """
+    if not read_geometry and (bbox is not None or mask is not None):
+        raise ValueError(
+            "Cannot combine read_geometry=False with bbox or mask in the Arrow "
+            "stream. Use read_dataframe to omit geometry after filtering."
+        )
+
     dataset_kwargs = _preprocess_options_key_value(kwargs) if kwargs else {}
 
     return ogr_open_arrow(
