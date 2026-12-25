@@ -172,6 +172,31 @@ def test_read_arrow_spatial_filter_without_geometry(tmp_path, filter_name):
             pass
 
 
+def test_read_df_arrow_spatial_filter_without_geometry(tmp_path):
+    import geopandas as gpd
+
+    # The attribute has the same name as the geometry field in the Arrow stream.
+    path = tmp_path / "points.geojson"
+    points = gpd.GeoDataFrame(
+        {"wkb_geometry": ["a", "b"]},
+        geometry=gpd.points_from_xy([0, 2], [0, 2]),
+        crs="EPSG:4326",
+    )
+    pyogrio.write_dataframe(points, path)
+    kwargs = {"use_arrow": True, "read_geometry": False, "bbox": (1, 1, 3, 3)}
+
+    result = read_dataframe(path, **kwargs)
+    assert type(result) is pd.DataFrame
+    assert result.to_dict("list") == {"wkb_geometry": ["b"]}
+
+    result = read_dataframe(path, columns=[], fid_as_index=True, **kwargs)
+    assert result.shape == (1, 0)
+    assert_index_equal(result.index, pd.Index([1], name="fid"), exact="equiv")
+
+    with pytest.raises(ValueError, match="at least one of read_geometry"):
+        read_dataframe(path, columns=[], **kwargs)
+
+
 def test_read_df_arrow_to_pandas_kwargs(no_geometry_file):
     # with arrow, list types are supported
     arrow_to_pandas_kwargs = {"strings_to_categorical": True}
